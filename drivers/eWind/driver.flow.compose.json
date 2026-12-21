@@ -40,8 +40,8 @@
         "no": "Sett varmekolbe"
       },
       "titleFormatted": {
-        "en": "Set Heating coil enabled to [[heatingcoil]]",
-        "no": "Sett Varmekolbe aktivert til [[heatingcoil]]"
+        "en": "Set heating coil to [[heatingcoil]]",
+        "no": "Sett varmekolbe til [[heatingcoil]]"
       },
       "hint": {
         "en": "Lets the unit use the heating coil, or keeps it from doing so.",
