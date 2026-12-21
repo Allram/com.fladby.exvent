@@ -112,6 +112,54 @@ test('a refused mode write is not sent again, and the card fails and puts the mo
   assert.equal(device.warning, 'writeFailedWarning');
 });
 
+test('the warning about a failed write stays through good polls until a write succeeds', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  unit.failWrites.set('coil 40', ['ModbusException']);
+  await assert.rejects(device.setEcoMode('1'), { message: 'writeFailed' });
+  await settle(device);
+  await device.pollDevice();
+  assert.equal(device.warning, 'writeFailedWarning');
+  await device.setEcoMode('1');
+  await settle(device);
+  assert.equal(device.warning, null);
+});
+
+test('a good poll removes the warning about a failed write after five minutes', async (t) => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  const start = Date.now();
+  unit.failWrites.set('coil 40', ['ModbusException']);
+  await assert.rejects(device.setEcoMode('1'), { message: 'writeFailed' });
+  await settle(device);
+  const now = t.mock.method(Date, 'now', () => start + 4 * 60 * 1000);
+  await device.pollDevice();
+  assert.equal(device.warning, 'writeFailedWarning');
+  now.mock.mockImplementation(() => start + 6 * 60 * 1000);
+  await device.pollDevice();
+  assert.equal(device.warning, null);
+});
+
+test('a unit that stops answering replaces the warning about a failed write', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  unit.failWrites.set('coil 40', ['ModbusException']);
+  await assert.rejects(device.setEcoMode('1'), { message: 'writeFailed' });
+  await settle(device);
+  unit.reachable = false;
+  sockets[sockets.length - 1].drop();
+  await settle(device);
+  for (let poll = 0; poll < 3; poll++) await device.pollDevice();
+  assert.equal(device.warning, 'noConnectionWarning');
+  // A command that fails meanwhile does not hide why.
+  await assert.rejects(device.setEcoMode('1'), { message: 'writeFailed' });
+  await settle(device);
+  assert.equal(device.warning, 'noConnectionWarning');
+  unit.reachable = true;
+  await device.pollDevice();
+  assert.equal(device.warning, null);
+});
+
 test('the mode card fails when the unit cannot be reached', async () => {
   const unit = mdUnit();
   const device = await startDevice('eWind', unit);

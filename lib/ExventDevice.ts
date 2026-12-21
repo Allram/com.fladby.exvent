@@ -28,6 +28,8 @@ const MODBUS_UNIT_ID = 255;
 const CONFIRM_POLL_DELAY_MS = 3000;
 /** Failed polls in a row before the device shows that the unit does not answer. */
 const NO_CONNECTION_WARNING_AFTER = 3;
+/** How long good polls leave the warning about a failed write up, so there is time to see it. */
+const WRITE_WARNING_MS = 5 * 60 * 1000;
 /** How long the settings dialog waits for the writes to the unit. */
 const SETTINGS_WRITE_TIMEOUT_MS = 25 * 1000;
 /**
@@ -209,7 +211,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private writeQueue: QueuedWrite[] = [];
     private drainingWriteQueue: boolean = false;
     private failedPolls: number = 0;
-    private warningShown: boolean = false;
+    private warning: 'noConnectionWarning' | 'writeFailedWarning' | null = null;
+    private warningAt: number = 0;
     /** Mode sequences queued or on their way to the unit. */
     private modeWritesPending: number = 0;
     private pendingMode: PendingMode | null = null;
@@ -482,16 +485,24 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private async pollSucceeded() {
       if (this.failedPolls > 0) this.log(`Unit answers again after ${this.failedPolls} failed poll(s)`);
       this.failedPolls = 0;
-      if (this.warningShown) {
-        this.warningShown = false;
-        await this.unsetWarning().catch(this.error);
+      // A poll that works says nothing about a command that did not arrive.
+      if (this.warning === 'noConnectionWarning' || (this.warning && Date.now() - this.warningAt >= WRITE_WARNING_MS)) {
+        await this.clearWarning();
       }
     }
 
-    private async showWarning(key: string) {
-      if (!this.isActive || this.warningShown) return;
-      this.warningShown = true;
+    /** No connection explains a failed write, so it is not replaced by one. */
+    private async showWarning(key: 'noConnectionWarning' | 'writeFailedWarning') {
+      if (!this.isActive || (this.warning === 'noConnectionWarning' && key === 'writeFailedWarning')) return;
+      this.warningAt = Date.now();
+      if (this.warning === key) return;
+      this.warning = key;
       await this.setWarning(this.homey.__(key)).catch(this.error);
+    }
+
+    private async clearWarning() {
+      this.warning = null;
+      await this.unsetWarning().catch(this.error);
     }
 
     /**
@@ -598,6 +609,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       } finally {
         this.drainingWriteQueue = false;
         if (failed) await this.showWarning('writeFailedWarning');
+        else if (didWrite && this.warning === 'writeFailedWarning') await this.clearWarning();
         if (didWrite || failed) this.scheduleConfirmationPoll();
       }
     }
