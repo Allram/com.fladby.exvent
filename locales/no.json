@@ -24,7 +24,7 @@
       "refused_eda": "Adapteren avviste tilkoblingen. Har du lagt inn Homeys IP-adresse under Access control configuration i Freeway WEB?",
       "timeout": "Fikk ikke svar fra adressen. Sjekk IP-adressen, og at anlegget er slått på.",
       "notExvent": "Adressen svarer, men ikke som et Exvent-anlegg. Sjekk IP-adressen og porten.",
-      "notEda": "Dette ser ut som et eWind- eller eAir-anlegg. Bruk heller den driveren.",
+      "notEda": "Dette ser ut som et eWind- eller eAir-anlegg. Gå tilbake og velg eWind eller eAir.",
       "failed": "Tilkoblingen feilet. Sjekk IP-adressen og porten."
     },
     "testing": "Sjekker forbindelsen…",

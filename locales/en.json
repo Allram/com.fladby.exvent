@@ -24,7 +24,7 @@
       "refused_eda": "The adapter refused the connection. Did you enter the IP address of Homey under Access control configuration in Freeway WEB?",
       "timeout": "The address does not answer. Check the IP address and that the unit is on.",
       "notExvent": "The address answers, but not as an Exvent unit. Check the IP address and the port.",
-      "notEda": "This looks like an eWind or eAir unit. Use that driver instead.",
+      "notEda": "This looks like an eWind or eAir unit. Go back and choose eWind or eAir.",
       "failed": "The connection failed. Check the IP address and the port."
     },
     "testing": "Checking the connection…",
