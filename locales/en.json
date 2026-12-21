@@ -42,19 +42,19 @@
     "found": "Found the unit.",
     "untested": "Could not check the connection."
   },
-  "noConnection": "No connection",
+  "noConnection": "Cannot reach the unit. Check that it is on and that the IP address in the device settings is right.",
   "fanLevelUnsupported": "The fan level can only be set in percent on units with EC fans",
-  "noConnectionWarning": "The ventilation unit does not answer. The values may be out of date.",
-  "writeFailedWarning": "A command did not reach the ventilation unit.",
-  "writeFailed": "The command did not reach the ventilation unit.",
-  "writeTimeout": "The ventilation unit did not confirm the command in time.",
+  "noConnectionWarning": "The ventilation unit does not answer. The values may be out of date. Check that the unit is on, and the IP address in the device settings.",
+  "writeFailedWarning": "A command did not reach the ventilation unit. Try again.",
+  "writeFailed": "The command did not reach the ventilation unit. Check the connection and try again.",
+  "writeTimeout": "The ventilation unit did not confirm the command in time. Check the value on the unit before trying again.",
   "modeNotSupported": "The unit does not have this mode.",
-  "invalidDuration": "The duration is outside what the unit accepts.",
-  "invalidTemperature": "The temperature is outside what the unit accepts.",
+  "invalidDuration": "Choose a whole number of minutes in the range __range__.",
+  "invalidTemperature": "Choose a temperature in the range __range__ °C.",
   "settingsWriteFailed": "Could not save the setting on the ventilation unit. Check the connection and try again.",
   "settingsWriteFailedAddressSaved": "The address is saved, but the other settings did not reach the unit. They show what the unit has.",
   "settings": {
-    "invalidAddress": "The IP address is not valid. Write it without leading zeros, for example 192.168.1.20.",
+    "invalidAddress": "Enter a valid IP address without leading zeros, such as 192.168.1.20, or a host name.",
     "invalidPort": "The port must be a whole number from 1 to 65535.",
     "invalidNumber": "The value must be between __range__."
   },
@@ -62,5 +62,5 @@
   "alarmA": "A alarm",
   "alarmB": "B alarm",
   "noAlarm": "None",
-  "fanTypeUnknown": "Could not read which fans the unit has."
+  "fanTypeUnknown": "Could not read which fans the unit has. Try again in a minute."
 }

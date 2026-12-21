@@ -773,8 +773,9 @@ export abstract class ExventModbusDevice extends Homey.Device {
 
     /** The minutes if they are a whole number in the setting's range; else throws the duration message. */
     protected wholeDuration(setting: string, minutes: unknown): number {
-      const value = inRange(minutes, this.unitSetting(setting).range as [number, number]);
-      if (value === undefined || !Number.isInteger(value)) throw new Error(this.homey.__('invalidDuration'));
+      const range = this.unitSetting(setting).range as [number, number];
+      const value = inRange(minutes, range);
+      if (value === undefined || !Number.isInteger(value)) throw new Error(this.homey.__('invalidDuration', { range: `${range[0]}–${range[1]}` }));
       return value;
     }
 
@@ -795,7 +796,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const number = toNumber(value);
       const temperature = number === undefined ? undefined : Math.round(number / this.setpointStep) * this.setpointStep;
       if (temperature === undefined || inRange(temperature, this.setpointRange) === undefined) {
-        throw new Error(this.homey.__('invalidTemperature'));
+        throw new Error(this.homey.__('invalidTemperature', { range: this.setpointRange.join('–') }));
       }
       await this.writeSetpoint(temperature);
       await this.setIfChanged('target_temperature.step', temperature);

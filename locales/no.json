@@ -42,19 +42,19 @@
     "found": "Fant anlegget.",
     "untested": "Kunne ikke sjekke forbindelsen."
   },
-  "noConnection": "Ingen forbindelse",
+  "noConnection": "Får ikke kontakt med anlegget. Sjekk at det er på, og at IP-adressen i enhetsinnstillingene stemmer.",
   "fanLevelUnsupported": "Viftenivået kan bare settes i prosent på aggregater med EC-vifter",
-  "noConnectionWarning": "Får ikke kontakt med ventilasjonsanlegget. Verdiene kan være gamle.",
-  "writeFailedWarning": "En kommando nådde ikke ventilasjonsanlegget.",
-  "writeFailed": "Kommandoen nådde ikke ventilasjonsanlegget.",
-  "writeTimeout": "Ventilasjonsanlegget bekreftet ikke kommandoen i tide.",
+  "noConnectionWarning": "Får ikke kontakt med ventilasjonsanlegget. Verdiene kan være gamle. Sjekk at anlegget er på, og IP-adressen i enhetsinnstillingene.",
+  "writeFailedWarning": "En kommando nådde ikke ventilasjonsanlegget. Prøv igjen.",
+  "writeFailed": "Kommandoen nådde ikke ventilasjonsanlegget. Sjekk forbindelsen og prøv igjen.",
+  "writeTimeout": "Ventilasjonsanlegget bekreftet ikke kommandoen i tide. Sjekk verdien på anlegget før du prøver igjen.",
   "modeNotSupported": "Anlegget har ikke denne modusen.",
-  "invalidDuration": "Varigheten er utenfor det anlegget godtar.",
-  "invalidTemperature": "Temperaturen er utenfor det anlegget godtar.",
+  "invalidDuration": "Velg et helt antall minutter i området __range__.",
+  "invalidTemperature": "Velg en temperatur i området __range__ °C.",
   "settingsWriteFailed": "Fikk ikke lagret innstillingen på ventilasjonsanlegget. Sjekk forbindelsen og prøv igjen.",
   "settingsWriteFailedAddressSaved": "Adressen er lagret, men de andre innstillingene nådde ikke anlegget. De vises slik anlegget har dem.",
   "settings": {
-    "invalidAddress": "IP-adressen er ikke gyldig. Skriv den uten ledende nuller, for eksempel 192.168.1.20.",
+    "invalidAddress": "Skriv inn en gyldig IP-adresse uten ledende nuller, for eksempel 192.168.1.20, eller et vertsnavn.",
     "invalidPort": "Porten må være et heltall fra 1 til 65535.",
     "invalidNumber": "Verdien må ligge mellom __range__."
   },
@@ -62,5 +62,5 @@
   "alarmA": "A-alarm",
   "alarmB": "B-alarm",
   "noAlarm": "Ingen",
-  "fanTypeUnknown": "Fikk ikke lest hvilke vifter aggregatet har."
+  "fanTypeUnknown": "Fikk ikke lest hvilke vifter aggregatet har. Prøv igjen om et minutt."
 }

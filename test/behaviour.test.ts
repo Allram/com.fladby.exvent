@@ -681,6 +681,25 @@ test('EDA target temperature goes in half degrees', async () => {
   await assert.rejects(card(device, 'set-temperature_eda')({ device, temperature: 31 }), { message: 'invalidTemperature' });
 });
 
+test('a refused duration or temperature says which range to choose from', async () => {
+  const asked: unknown[][] = [];
+  const spy = (device: any) => {
+    device.homey.__ = (key: string, tags?: unknown) => {
+      asked.push([key, tags]);
+      return key;
+    };
+  };
+  const eWind = await startDevice('eWind', mdUnit());
+  spy(eWind);
+  await assert.rejects(card(eWind, 'start-fireplace')({ device: eWind, minutes: 61 }), { message: 'invalidDuration' });
+  const eda = await startDevice('eda', new FakeUnit({
+    44: 0, 45: 2, 50: 50, 53: 50, 135: 210,
+  }, { 16: true }));
+  spy(eda);
+  await assert.rejects(card(eda, 'set-temperature_eda')({ device: eda, temperature: 31 }), { message: 'invalidTemperature' });
+  assert.deepEqual(asked, [['invalidDuration', { range: '1–60' }], ['invalidTemperature', { range: '10–30' }]]);
+});
+
 // ----------------------------------------------------------------- pairing
 
 test('pairing test: reachable, refused, duplicate and not answering', async (t) => {
