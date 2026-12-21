@@ -709,6 +709,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
           await this.recordMode(value);
         }, { label: `mode ${value}`, sequence }));
         const results = await Promise.allSettled(writes);
+        // The app stopping drops the queue without marking the sequence.
+        if (!this.isActive && results.some((result) => result.status === 'rejected')) throw new Error(this.homey.__('writeFailed'));
         if (sequence.aborted) {
           if (this.isActive && this.getCapabilityValue(this.statusModeCapability) !== prior && typeof prior === 'string') {
             await this.setCapabilityValue(this.statusModeCapability, prior).catch(this.error);

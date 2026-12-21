@@ -206,6 +206,19 @@ test('a card on a removed device fails', async () => {
   await assert.rejects(card(device, 'status-mode')({ device, mode: '3' }), { message: 'noConnection' });
 });
 
+test('a mode card stopped halfway by the app stopping fails', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  device.delay = () => delay(20);
+  const run = card(device, 'status-mode')({ device, mode: '1' });
+  run.catch(() => {});
+  await delay(5);
+  device.cleanup();
+  await assert.rejects(run, { message: 'writeFailed' });
+  assert.deepEqual(unit.writes, ['FC5 unit 255 coil 0=0']);
+  assert.deepEqual(device.triggers, []);
+});
+
 // -------------------------------------------------------------------- modes
 
 for (const driver of ['eWind', 'eAir'] as const) {
