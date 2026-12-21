@@ -563,6 +563,10 @@ export abstract class ExventModbusDevice extends Homey.Device {
         write.pending--;
         this.settingWriteSeq++;
       };
+      // A value the unit never got is not held against what it reports.
+      const forget = () => {
+        if (write && write.pending === 0 && write.value === options.settingValue) Object.assign(write, { value: undefined, at: undefined });
+      };
       this.writeQueue.push({
         ...options,
         op,
@@ -573,6 +577,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
         },
         reject: (err) => {
           settle();
+          forget();
           reject(err);
         },
       });
@@ -782,8 +787,17 @@ export abstract class ExventModbusDevice extends Homey.Device {
       if (temperature === undefined || inRange(temperature, this.setpointRange) === undefined) {
         throw new Error(this.homey.__('invalidTemperature'));
       }
-      await this.sendHoldingRequest(this.address(this.registers, 'temperature_setpoint'), Math.round(temperature * 10));
+      await this.writeSetpoint(temperature);
       await this.setIfChanged('target_temperature.step', temperature);
+    }
+
+    private writeSetpoint(temperature: number) {
+      const raw = Math.round(temperature * 10);
+      return this.sendHoldingRequest(
+        this.address(this.registers, 'temperature_setpoint'),
+        raw,
+        { setting: 'target_temperature.step', settingValue: raw / 10 },
+      );
     }
 
     /** HREG 710 counts days since the service reminder was acknowledged; 0 restarts the filter countdown. */
@@ -851,7 +865,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       });
 
       this.listen('target_temperature.step', (value) => {
-        this.sendHoldingRequest(this.address(this.registers, 'temperature_setpoint'), Math.round(Number(value) * 10)).catch(this.error);
+        this.writeSetpoint(Number(value)).catch(this.error);
       });
 
       // The enum capabilities hold '1' and '0'.
@@ -1144,7 +1158,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * settings dialog is saving, while a write of the setting is queued, when
      * a setting write finished after the poll started reading (the unit's
      * value may be from before the write), or while a value just written has
-     * not come back from the unit yet.
+     * not come back from the unit yet. Capabilities written from Homey are
+     * held the same way, by their capability id.
      */
     protected mayMirrorSetting(id: string, value: number | boolean, pollSeq?: number): boolean {
       const range = this.settingTable[id]?.range;
@@ -1229,7 +1244,9 @@ export abstract class ExventModbusDevice extends Homey.Device {
       if (setpoint !== undefined) {
         const temperature = setpoint / 10;
         if (inRange(temperature, this.setpointRange) !== undefined) {
-          await this.setIfChanged('target_temperature.step', temperature);
+          if (this.mayMirrorSetting('target_temperature.step', temperature, pollSeq)) {
+            await this.setIfChanged('target_temperature.step', temperature);
+          }
         } else {
           // The capability cannot hold it, so the previous value stays shown.
           this.logOnce('setpoint', `Target temperature ${temperature} °C is outside ${this.setpointRange.join('–')} °C and is not shown`);
@@ -1272,7 +1289,12 @@ export abstract class ExventModbusDevice extends Homey.Device {
       await this.applyOnOff(result, 'heat_exchanger_state', 'heat_exchanger_mode', this.driverCards.ids.heatExchangerChanged);
 
       const heatingCoil = this.reading(result, 'heating_coil');
-      if (heatingCoil === '0' || heatingCoil === '1') await this.setIfChanged(this.heatingCoilCapability, heatingCoil);
+      if (heatingCoil === '0' || heatingCoil === '1') {
+        const setting = this.settingOfCoil(this.address(this.coilRegisters, 'heating_coil'));
+        if (!setting || this.mayMirrorSetting(setting, heatingCoil === '1', pollSeq)) {
+          await this.setIfChanged(this.heatingCoilCapability, heatingCoil);
+        }
+      }
 
       await this.applyAlarms(result);
 

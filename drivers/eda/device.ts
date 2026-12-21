@@ -126,7 +126,7 @@ class MyEdaDevice extends ExventModbusDevice {
     const reading = (key: string) => this.reading(result, key);
 
     const coolingAllowed = reading('cooling_allowed');
-    if (coolingAllowed !== undefined) {
+    if (coolingAllowed !== undefined && this.mayMirrorSetting('cooling_allowed', coolingAllowed === '1', pollSeq)) {
       await this.setIfChanged('cooling_allowed', coolingAllowed === '1' ? '1' : '0');
     }
 
@@ -143,7 +143,8 @@ class MyEdaDevice extends ExventModbusDevice {
       if (ecFans !== undefined) await this.applyFanType(ecFans);
     }
 
-    if (this.ecFans && this.panelLevel !== undefined && this.hasCapability('fanspeed_level_set')) {
+    if (this.ecFans && this.panelLevel !== undefined && this.hasCapability('fanspeed_level_set')
+      && this.mayMirrorSetting('fanspeed_level_set', this.panelLevel, pollSeq)) {
       await this.setIfChanged('fanspeed_level_set', this.panelLevel / 100);
     }
 
@@ -257,7 +258,7 @@ class MyEdaDevice extends ExventModbusDevice {
       throw new Error(this.homey.__('fanLevelUnsupported'));
     }
     const percent = Math.min(100, Math.max(20, Math.round(requested)));
-    await this.sendHoldingRequest(this.address(this.registers, 'fan_speed_panel'), percent);
+    await this.sendHoldingRequest(this.address(this.registers, 'fan_speed_panel'), percent, { setting: 'fanspeed_level_set', settingValue: percent });
     await this.setIfChanged('fanspeed_level_set', percent / 100);
     return percent;
   }

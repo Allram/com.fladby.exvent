@@ -130,6 +130,48 @@ test('EDA heating picker keeps the heating allowed setting in step', async () =>
   assert.equal(device.settings.heating_allowed, true);
 });
 
+/** What Homey does with a control: stores the new value and calls the listener. */
+async function pick(device: any, capabilityId: string, value: unknown) {
+  device.values[capabilityId] = value;
+  await device.listeners[capabilityId](value);
+  await settle(device);
+}
+
+test('EDA controls keep the value written until the unit reports it', async () => {
+  const unit = edaUnit();
+  const device = await startDevice('eda', unit);
+  unit.applyWrites = false;
+  await pick(device, 'heating_allowed', '0');
+  await pick(device, 'cooling_allowed', '0');
+  await pick(device, 'target_temperature.step', 19);
+  await pick(device, 'fanspeed_level_set', 0.7);
+  const shown = () => ['heating_allowed', 'cooling_allowed', 'target_temperature.step', 'fanspeed_level_set'].map((id) => device.getCapabilityValue(id));
+  await device.pollDevice();
+  assert.deepEqual(shown(), ['0', '0', 19, 0.7]);
+  unit.coils.set(54, false);
+  unit.coils.set(52, false);
+  unit.hreg.set(135, 190);
+  unit.hreg.set(53, 70);
+  await device.pollDevice();
+  assert.deepEqual(shown(), ['0', '0', 19, 0.7]);
+});
+
+test('EDA controls go back to the unit value when the write is refused', async () => {
+  const unit = edaUnit();
+  const device = await startDevice('eda', unit);
+  for (const target of ['coil 54', 'coil 52', 'hreg 135', 'hreg 53']) unit.failWrites.set(target, ['ModbusException']);
+  await pick(device, 'heating_allowed', '0');
+  await pick(device, 'cooling_allowed', '0');
+  await pick(device, 'target_temperature.step', 19);
+  await assert.rejects(pick(device, 'fanspeed_level_set', 0.7), { message: 'writeFailed' });
+  await settle(device);
+  await device.pollDevice();
+  assert.deepEqual(
+    ['heating_allowed', 'cooling_allowed', 'target_temperature.step', 'fanspeed_level_set'].map((id) => device.getCapabilityValue(id)),
+    ['1', '1', 21, 0.5],
+  );
+});
+
 test('EDA fan level calls made before the fan type is known keep their order', async () => {
   const unit = edaUnit();
   const device = createDevice('eda', unit, { settings: defaultSettings('eda') });
