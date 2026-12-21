@@ -320,8 +320,8 @@
         "no": "En B-alarm ble utløst"
       },
       "hint": {
-        "en": "The unit reports a class B alarm, such as dirty filters or the service reminder. The alarm token says which.",
-        "no": "Aggregatet melder en B-alarm, for eksempel tette filtre eller servicepåminnelse. Tokenet sier hvilken."
+        "en": "The unit reports a class B alarm, such as dirty filters or the service reminder. The alarm tag says which.",
+        "no": "Aggregatet melder en B-alarm, for eksempel tette filtre eller servicepåminnelse. Alarm-taggen viser hvilken."
       },
       "args": [],
       "tokens": [
@@ -415,7 +415,7 @@
       ],
       "hint": {
         "en": "Fires when the mode changes, whether from Homey, a flow, the unit panel or the unit itself. A change on the panel can take up to a minute to show.",
-        "no": "Går når modus endres, enten fra Homey, en flow, panelet eller aggregatet selv. En endring på panelet kan bruke opptil ett minutt på å vises."
+        "no": "Starter når modus endres, enten fra Homey, en flow, panelet eller aggregatet selv. En endring på panelet kan bruke opptil ett minutt på å vises."
       }
     },
     {
@@ -589,8 +589,8 @@
         "no": "En A-alarm ble utløst"
       },
       "hint": {
-        "en": "The unit reports a serious alarm, such as frost or fire risk, and stops. The alarm token says which.",
-        "no": "Aggregatet melder en alvorlig alarm, for eksempel frostfare eller brannfare, og stopper. Tokenet sier hvilken."
+        "en": "The unit reports a serious alarm, such as frost or fire risk, and stops. The alarm tag says which.",
+        "no": "Aggregatet melder en alvorlig alarm, for eksempel frostfare eller brannfare, og stopper. Alarm-taggen viser hvilken."
       },
       "tokens": [
         {
