@@ -129,6 +129,8 @@
   var testFinal = false;
   // How many devices the driver has, from the last test answer.
   var knownDevices = 0;
+  // Whether focus was on a button when it was locked, to give it back.
+  var buttonHadFocus = false;
   // Test results where adding anyway would only give a broken device.
   var FINAL_FAILURES = ['invalid', 'duplicate', 'platform'];
   // Test results that are about the address typed, so the field is marked.
@@ -230,6 +232,8 @@
       if (field) field.readOnly = busy;
     });
     if (busy) {
+      var active = document.activeElement;
+      buttonHadFocus = active === button || active === byId('add-anyway');
       button.disabled = true;
       offerAddAnyway(false);
     }
@@ -258,6 +262,14 @@
     if (!button || !address || !port || isBusy()) return;
     button.disabled = address.value.trim() === '' || port.value.trim() === ''
       || (testFinal && currentInput() === testedFor);
+  }
+
+  // Not when the user has gone to a field while waiting.
+  function restoreFocus() {
+    var button = byId('connect');
+    var id = document.activeElement && document.activeElement.id;
+    if (buttonHadFocus && button && !button.disabled && id !== 'address' && id !== 'port') button.focus({ preventScroll: true });
+    buttonHadFocus = false;
   }
 
   function currentInput() {
@@ -324,6 +336,7 @@
       testedFor = null;
       testFinal = false;
       updateButtonState();
+      restoreFocus();
       showError(t('pair.addFailed'));
     }
 
@@ -386,6 +399,7 @@
       testedFor = currentInput();
       testFinal = !!result && FINAL_FAILURES.indexOf(result.code) !== -1;
       updateButtonState();
+      restoreFocus();
       if (testFinal) {
         setButton(t('pair.connect'));
         showError(result.message, ADDRESS_FAILURES.indexOf(result.code) !== -1 ? 'address' : null);

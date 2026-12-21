@@ -335,6 +335,36 @@ for (const driver of DRIVERS) {
     }
   });
 
+  test(`${driver} pairing view gives focus back to Connect after a test or an add that failed`, async () => {
+    const pairing = await showPairingView(driver, { ok: false, code: 'timeout', message: 'pair.test.timeout' });
+    try {
+      const { document } = pairing;
+      const button = document.getElementById('connect');
+      // A browser drops the focus of a button that is disabled; jsdom keeps it.
+      const dropFocus = () => {
+        const views = document.getElementById('hy-views');
+        views.tabIndex = -1;
+        views.focus();
+      };
+      type(pairing, 'address', '192.168.1.50');
+      button.focus();
+      button.click();
+      dropFocus();
+      await until(() => addAnyway(pairing) !== null, 'the Add anyway button');
+      assert.equal(document.activeElement.id, 'connect');
+      pairing.window.Homey.addDevice = (data: any, callback: (error: Error) => void) => {
+        setTimeout(() => callback(new Error('no')), 0);
+      };
+      addAnyway(pairing).focus();
+      addAnyway(pairing).click();
+      dropFocus();
+      await until(() => errorBox(pairing) !== '', 'the error message');
+      assert.equal(document.activeElement.id, 'connect');
+    } finally {
+      pairing.window.close();
+    }
+  });
+
   test(`${driver} pairing view shows a plain message when Homey cannot add the device`, async () => {
     const pairing = await showPairingView(driver, { ok: true });
     try {
