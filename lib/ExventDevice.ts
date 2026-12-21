@@ -704,7 +704,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const steps = this.modeSteps(value);
       if (steps.length === 0) throw new Error(this.homey.__('modeNotSupported'));
       const sequence: WriteSequence = { aborted: false };
-      this.quickOff = null;
+      if (this.quickOff?.mode === value) this.quickOff = null;
       this.modeWritesPending++;
       try {
         const writes = steps.map((step) => ('coil' in step

@@ -746,6 +746,17 @@ test('EDA pairing test tells an MD unit from an EDA unit', async () => {
   const other = new FakeUnit({ 599: 205 });
   assert.deepEqual(await device.driver.testConnection({ address: other.address, port: 502 }), { ok: true });
 });
+test('eda: the overpressure button stays off when another mode is picked while the unit lags', async () => {
+  const unit = edaUnit({}, { 3: true });
+  unit.deriveState = true;
+  const device = await startDevice('eda', unit);
+  unit.applyWrites = false;
+  const shown = await press(device, 'overpressure', false);
+  await device.changeMode('0');
+  await settle(device);
+  await device.pollDevice();
+  assert.deepEqual(shown, []);
+});
 
 test('eWind shows the unit value on the first poll after a setting write that did not arrive', async () => {
   const unit = mdUnit();
