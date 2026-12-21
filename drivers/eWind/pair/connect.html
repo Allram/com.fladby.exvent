@@ -388,6 +388,7 @@
     setBusy(true);
     setButton(t('pair.testing'));
     showProgress(t('pair.testingLong'));
+    reveal('connect');
     testConnection(input, function (error, result) {
       if (result && typeof result.devices === 'number') knownDevices = result.devices;
       if (result && result.ok) {
