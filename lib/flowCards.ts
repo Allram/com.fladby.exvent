@@ -117,9 +117,11 @@ export function registerFlowCards(homey: any, cards: DriverCards) {
   condition(ids.unitBoostingIs, (device) => device.unitBoosting === true);
 
   // The *_changed cards compare their dropdown with the value the trigger was
-  // fired with. 'any' matches every value.
+  // fired with. 'any' matches every value. Homey may also run a card whose id
+  // is <capability>_changed by itself, without that state; those runs are
+  // refused so flows do not run twice.
   const matches = (map: Record<string, string>) => (args: any, state: any) => {
-    if (state == null) return false;
+    if (state?.mode === undefined) return false;
     if (args.mode_title === 'any') return true;
     return state.mode === mapped(map, args.mode_title);
   };

@@ -317,6 +317,9 @@ test('Mode changed with any mode, named ids from before 4.0.1 and the mode token
   assert.equal(await trigger({ mode_title: 'any' }, { mode: '3' }), true);
   assert.equal(await trigger({ mode_title: '3' }, { mode: '3' }), true);
   assert.equal(await trigger({ mode_title: '0' }, { mode: '3' }), false);
+  // Homey's own run of a *_changed card does not carry the app's state.
+  assert.equal(await trigger({ mode_title: 'any' }, {}), false);
+  assert.equal(await trigger({ mode_title: 'any' }, undefined), false);
   const condition = card(eWind, 'eWindstatus_mode_is');
   assert.equal(await condition({ device: eWind, mode: 'home' }), true);
   assert.equal(await condition({ device: eWind, mode: '0' }), true);
