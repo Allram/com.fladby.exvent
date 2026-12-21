@@ -156,6 +156,16 @@ test('EDA controls keep the value written until the unit reports it', async () =
   assert.deepEqual(shown(), ['0', '0', 19, 0.7]);
 });
 
+test('EDA shows a change made on the panel as soon as the unit has reported the value written', async () => {
+  const unit = edaUnit();
+  const device = await startDevice('eda', unit);
+  await pick(device, 'target_temperature.step', 19);
+  await device.pollDevice();
+  unit.hreg.set(135, 220);
+  await device.pollDevice();
+  assert.equal(device.getCapabilityValue('target_temperature.step'), 22);
+});
+
 test('EDA controls go back to the unit value when the write is refused', async () => {
   const unit = edaUnit();
   const device = await startDevice('eda', unit);

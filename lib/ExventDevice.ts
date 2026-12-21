@@ -1200,7 +1200,9 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const write = this.settingWrites.get(id);
       if (this.settingsSaving || (write?.pending ?? 0) > 0) return false;
       if (pollSeq !== undefined && pollSeq !== this.settingWriteSeq) return false;
-      return write?.at === undefined || write.value === value || Date.now() - write.at >= this.settingSettleMs;
+      // Once the unit has reported the value written, a later change is a real one.
+      if (write && write.value === value) write.at = undefined;
+      return write?.at === undefined || Date.now() - write.at >= this.settingSettleMs;
     }
 
     protected async mirrorSetting(id: string, value: number | boolean, pollSeq?: number) {
