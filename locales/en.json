@@ -33,7 +33,7 @@
     "autoConnect": "If you add it anyway, the device connects by itself once the unit answers.",
     "addOnlyIfSure": "Only add it if you are sure the address and port are right.",
     "scriptError": "Something went wrong on this page. Close it and try again.",
-    "invalidAddress": "Enter a valid IP address, such as 192.168.1.100, or a host name.",
+    "invalidAddress": "Enter a valid IP address without leading zeros, such as 192.168.1.100, or a host name.",
     "invalidPort": "Enter a port between 1 and 65535. It is usually 502.",
     "adding": "Adding device…",
     "addFailed": "Homey could not add the device. Try again.",

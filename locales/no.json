@@ -33,7 +33,7 @@
     "autoConnect": "Legger du det til likevel, kobler enheten seg til av seg selv når anlegget svarer.",
     "addOnlyIfSure": "Legg det bare til hvis du er sikker på at adressen og porten stemmer.",
     "scriptError": "Noe gikk galt på denne siden. Lukk den og prøv igjen.",
-    "invalidAddress": "Skriv inn en gyldig IP-adresse, for eksempel 192.168.1.100, eller et vertsnavn.",
+    "invalidAddress": "Skriv inn en gyldig IP-adresse uten ledende nuller, for eksempel 192.168.1.100, eller et vertsnavn.",
     "invalidPort": "Skriv inn en port mellom 1 og 65535. Som regel er det 502.",
     "adding": "Legger til enhet…",
     "addFailed": "Homey klarte ikke å legge til enheten. Prøv igjen.",
