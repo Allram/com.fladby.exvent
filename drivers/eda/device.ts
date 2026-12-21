@@ -127,7 +127,7 @@ class MyEdaDevice extends ExventModbusDevice {
 
     const coolingAllowed = reading('cooling_allowed');
     if (coolingAllowed !== undefined && this.mayMirrorSetting('cooling_allowed', coolingAllowed === '1', pollSeq)) {
-      await this.setIfChanged('cooling_allowed', coolingAllowed === '1' ? '1' : '0');
+      await this.setIfChanged('cooling_allowed', coolingAllowed);
     }
 
     const panelLevel = reading('fan_speed_panel');
@@ -193,7 +193,7 @@ class MyEdaDevice extends ExventModbusDevice {
     try {
       options = this.getCapabilityOptions('fanspeed_level') ?? {};
     } catch {
-      options = {};
+      // No options set yet.
     }
     const units = ecFans ? { en: '%', no: '%' } : { en: '', no: '' };
     const current = options.units ?? { en: '%', no: '%' };
@@ -231,7 +231,7 @@ class MyEdaDevice extends ExventModbusDevice {
       const value = result['fan_type'] && result['fan_type'].value;
       if (value === '0' || value === '1') ecFans = value === '1';
     } catch {
-      ecFans = undefined;
+      // The panel level below is tried instead.
     }
     if (ecFans === undefined) {
       try {
@@ -239,7 +239,7 @@ class MyEdaDevice extends ExventModbusDevice {
         const level = result['fan_speed_panel'] && Number(result['fan_speed_panel'].value);
         if (level !== undefined && Number.isFinite(level)) ecFans = edaFanTypeFromLevel(level);
       } catch {
-        ecFans = undefined;
+        // Neither was read, so the fan type stays unknown.
       }
     }
     if (ecFans === undefined) throw new Error(this.homey.__('fanTypeUnknown'));

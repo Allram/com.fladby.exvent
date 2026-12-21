@@ -207,7 +207,6 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private intervalId: any = null;
     private connectionRetryId: any = null;
     private confirmPollTimeout: any = null;
-    private capabilityListenersRegistered: boolean = false;
     private pollingInProgress: boolean = false;
     private pollAgain: boolean = false;
     private isActive: boolean = true;
@@ -290,7 +289,6 @@ export abstract class ExventModbusDevice extends Homey.Device {
       }
       this.clearRetryConnection();
       for (const item of this.writeQueue.splice(0)) item.reject(new Error('Device removed'));
-      this.capabilityListenersRegistered = false;
       this.teardownSocket();
     }
 
@@ -866,8 +864,6 @@ export abstract class ExventModbusDevice extends Homey.Device {
     }
 
     registerCapabilityListeners() {
-      if (this.capabilityListenersRegistered) return;
-
       // The picker is not held up by the writes; the mode trigger fires once
       // they have gone out, and a failure puts the picker back.
       this.listen(this.statusModeCapability, (value) => {
@@ -897,8 +893,6 @@ export abstract class ExventModbusDevice extends Homey.Device {
           await this.resetFilterReminder();
         });
       }
-
-      this.capabilityListenersRegistered = true;
     }
 
     /**
@@ -1229,9 +1223,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     protected statusModeFromRegister(value: string, result: Record<string, Measurement>): string | undefined {
       const state = Number(value);
       if (!Number.isFinite(state)) return undefined;
-      const level = result['fan_speed_level'] && result['fan_speed_level'].value !== 'xxx'
-        ? Number(result['fan_speed_level'].value) : undefined;
-      return exventStatusMode(state, level);
+      const level = this.reading(result, 'fan_speed_level');
+      return exventStatusMode(state, level === undefined ? undefined : Number(level));
     }
 
     /**
