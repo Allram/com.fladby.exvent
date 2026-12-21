@@ -196,6 +196,12 @@ export abstract class ExventModbusDevice extends Homey.Device {
     /** Whether the unit is boosting the fans on its own (HREG 44 bits 64, 128 and 256). */
     unitBoosting: boolean | undefined;
 
+    /**
+     * The fireplace duration in force (HREG 56) at the last poll; the setting
+     * shows the default (HREG 57) on units that report it.
+     */
+    private activeFireplaceMinutes?: number;
+
     private intervalId: any = null;
     private connectionRetryId: any = null;
     private confirmPollTimeout: any = null;
@@ -728,11 +734,16 @@ export abstract class ExventModbusDevice extends Homey.Device {
     /**
      * Starts boost ('3') or fireplace mode ('2') for a number of minutes. The
      * duration is a setting stored on the unit, so it is written only when
-     * it differs from what the unit has, before the mode itself.
+     * it differs from what the unit has, before the mode itself. For the
+     * fireplace the unit may have one duration in the setting and another in
+     * force, and both must match.
      */
     async startModeFor(mode: '2' | '3', minutes: unknown) {
       const setting = mode === '3' ? 'boost_duration_minutes' : 'fireplace_duration_minutes';
-      if (this.getSetting(setting) !== this.wholeDuration(setting, minutes)) await this.setUnitSetting(setting, minutes);
+      const wanted = this.wholeDuration(setting, minutes);
+      if (this.getSetting(setting) !== wanted || (mode === '2' && this.activeFireplaceMinutes !== wanted)) {
+        await this.setUnitSetting(setting, minutes);
+      }
       await this.changeMode(mode);
     }
 
@@ -1100,6 +1111,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
 
     /** Writes a unit setting and shows the new value in the device settings. */
     async setUnitSetting(id: string, value: unknown) {
+      // Unknown until the next poll, also when only some of the writes get through.
+      if (id === 'fireplace_duration_minutes') this.activeFireplaceMinutes = undefined;
       const written = await this.writeUnitSetting(id, value);
       if (written !== undefined) await this.setSettings({ [id]: written }).catch(this.error);
     }
@@ -1259,6 +1272,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       // duration kept after a power cut, so it is the one shown. setSettings
       // does not re-trigger onSettings, so this cannot loop.
       const active = number('fireplace_duration');
+      this.activeFireplaceMinutes = active;
       const standard = number('fireplace_duration_default');
       if (active !== undefined && standard !== undefined && active !== standard) {
         this.logOnce('fireplaceDuration', `Fireplace duration is ${active} min now but ${standard} min after a restart of the unit (HREG 56/57)`);

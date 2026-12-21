@@ -312,6 +312,26 @@ test('start boost for a number of minutes writes the duration only when it chang
   await assert.rejects(card(device, 'start-fireplace')({ device, minutes: 61 }), { message: 'invalidDuration' });
 });
 
+test('start fireplace writes the duration when the one in force differs from the setting', async () => {
+  const hreg = (unit: FakeUnit) => unit.writes.filter((write) => write.includes('hreg'));
+  const unit = mdUnit({ 56: 10, 57: 60 });
+  const device = await startDevice('eWind', unit);
+  await card(device, 'start-fireplace')({ device, minutes: 60 });
+  assert.deepEqual(unit.writes.slice(0, 3), ['FC6 unit 255 hreg 56=60', 'FC6 unit 255 hreg 57=60', 'FC5 unit 255 coil 0=0']);
+  unit.writes.length = 0;
+  await device.pollDevice();
+  await card(device, 'start-fireplace')({ device, minutes: 60 });
+  assert.deepEqual(hreg(unit), []);
+
+  // Only half of a new duration got through: it is written again next time.
+  unit.failWrites.set('hreg 57', ['ModbusException']);
+  await assert.rejects(card(device, 'start-fireplace')({ device, minutes: 10 }), { message: 'writeFailed' });
+  await settle(device);
+  unit.writes.length = 0;
+  await card(device, 'start-fireplace')({ device, minutes: 60 });
+  assert.deepEqual(hreg(unit), ['FC6 unit 255 hreg 56=60', 'FC6 unit 255 hreg 57=60']);
+});
+
 test('the mode is logged in Insights', async () => {
   const unit = mdUnit();
   const device = await startDevice('eWind', unit);
