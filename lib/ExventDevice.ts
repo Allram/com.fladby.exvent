@@ -90,6 +90,8 @@ interface WriteOptions {
   setting?: string;
   /** The value of that setting the unit should report back once it has the write. */
   settingValue?: number | boolean;
+  /** A step that writes nothing to the unit, so it needs no pause before it. */
+  local?: boolean;
 }
 
 interface QueuedWrite extends WriteOptions {
@@ -607,7 +609,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
             await item.op();
             this.writeQueue.shift();
             item.resolve();
-            didWrite = true;
+            if (!item.local) didWrite = true;
           } catch (err) {
             item.attempts++;
             const failure = requestFailure(err);
@@ -626,7 +628,10 @@ export abstract class ExventModbusDevice extends Homey.Device {
               this.log(`Write ${item.label} ${failure === 'outOfSync' ? 'unconfirmed' : 'failed'} (${describeError(err)}), trying again`);
             }
           }
-          if (this.writeQueue.length > 0) await this.delay(WRITE_SPACING_MS);
+          // The pause a local step skips is taken after it instead, so the
+          // next write to the unit is spaced from the last one.
+          const next = this.writeQueue[0];
+          if (next ? !next.local : item.local) await this.delay(WRITE_SPACING_MS);
         }
       } finally {
         this.drainingWriteQueue = false;
@@ -710,7 +715,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
         writes.push(this.enqueueWrite(async () => {
           if (this.isActive) await this.setCapabilityValue(this.statusModeCapability, value);
           await this.recordMode(value);
-        }, { label: `mode ${value}`, sequence }));
+        }, { label: `mode ${value}`, sequence, local: true }));
         const results = await Promise.allSettled(writes);
         // The app stopping drops the queue without marking the sequence.
         if (!this.isActive && results.some((result) => result.status === 'rejected')) throw new Error(this.homey.__('writeFailed'));
@@ -747,7 +752,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
     protected endModeWriteSettleAfterQueue() {
       this.enqueueWrite(async () => {
         this.pendingMode = null;
-      }, { label: 'end of mode write' }).catch(this.error);
+      }, { label: 'end of mode write', local: true }).catch(this.error);
     }
 
     /**

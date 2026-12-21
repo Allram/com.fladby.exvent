@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  DriverName, FakeUnit, cleanupDevices, createDevice, defaultSettings, delay, edaUnit, mdUnit, settle, sockets, startDevice, tick,
+  DriverName, FakeUnit, cleanupDevices, coilWrites, createDevice, defaultSettings, delay, edaUnit, mdUnit, settle, sockets, startDevice, tick,
 } from './device-harness';
 
 afterEach(cleanupDevices);
@@ -217,6 +217,37 @@ test('a mode card stopped halfway by the app stopping fails', async () => {
   await assert.rejects(run, { message: 'writeFailed' });
   assert.deepEqual(unit.writes, ['FC5 unit 255 coil 0=0']);
   assert.deepEqual(device.triggers, []);
+});
+
+test('the mode shows as soon as the last write is out, and the next write is still spaced', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  device.delay = async () => {
+    unit.writes.push('pause');
+  };
+  let shownAfter: string[] = [];
+  const set = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (id: string, value: unknown) => {
+    if (id === 'eWindstatus_mode') shownAfter = [...unit.writes];
+    await set(id, value);
+  };
+  const off = 'FC5 unit 255 coil 0=1';
+  const away = coilWrites(255, 'FC5', [[0, 0], [1, 1], [3, 0], [10, 0]]);
+  const spaced = away.flatMap((write) => [write, 'pause']).slice(0, -1);
+
+  await device.changeMode('4');
+  assert.deepEqual(shownAfter, [off]);
+  await settle(device);
+  unit.writes.length = 0;
+  await device.changeMode('1');
+  assert.deepEqual(shownAfter, spaced);
+  // Asked for right after, one at a time or together: a pause in between.
+  await device.changeMode('4');
+  assert.deepEqual(unit.writes, [...spaced, 'pause', off, 'pause']);
+  await settle(device);
+  unit.writes.length = 0;
+  await Promise.all([device.changeMode('1'), device.changeMode('4')]);
+  assert.deepEqual(unit.writes, [...spaced, 'pause', off, 'pause']);
 });
 
 // -------------------------------------------------------------------- modes
