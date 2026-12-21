@@ -390,5 +390,9 @@
   "5.2.0": {
     "en": "Adding a unit: if the connection check fails, Try again checks once more, and Add anyway is a separate button that says what adding does. A second unit is named eWind 2 (or eAir 2, EDA 2), so two devices no longer share a name. Shorter instructions before you start, and plain messages when something goes wrong.",
     "no": "Legge til anlegg: Feiler tilkoblingssjekken, sjekker «Prøv igjen» på nytt, og «Legg til likevel» er en egen knapp som forteller hva som skjer. Et anlegg nummer to får navnet eWind 2 (eller eAir 2, EDA 2), så to enheter ikke lenger heter det samme. Kortere forklaring før du starter, og enkle meldinger når noe går galt."
+  },
+  "5.2.2": {
+    "en": "Mode buttons no longer flip back while the unit catches up, and on EDA the temperature, fan level and heating or cooling choices stay as you set them. Starting fireplace mode from a flow now uses the number of minutes you choose. The warning about a command that did not get through now stays long enough to be seen, and error messages say what you can do. The values update as soon as the unit answers again. Adding a unit has larger text and fields.",
+    "no": "Modusknappene spretter ikke lenger tilbake mens anlegget henger etter, og på EDA blir temperatur, viftenivå og valg for varme og kjøling stående slik du satte dem. Starter du peismodus fra en flow, brukes nå antallet minutter du velger. Advarselen om en kommando som ikke kom frem, blir nå stående lenge nok til å ses, og feilmeldingene sier hva du kan gjøre. Verdiene oppdateres så snart anlegget svarer igjen. Siden for å legge til anlegg har fått større tekst og felt."
   }
 }
