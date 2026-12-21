@@ -1132,12 +1132,18 @@ export abstract class ExventModbusDevice extends Homey.Device {
       return raw / scale;
     }
 
-    /** Writes a unit setting and shows the new value in the device settings. */
+    /**
+     * Writes a unit setting and shows the new value in the device settings.
+     * Throws on a value that cannot be written, so a flow card fails.
+     */
     async setUnitSetting(id: string, value: unknown) {
       // Unknown until the next poll, also when only some of the writes get through.
       if (id === 'fireplace_duration_minutes') this.activeFireplaceMinutes = undefined;
       const written = await this.writeUnitSetting(id, value);
-      if (written !== undefined) await this.setSettings({ [id]: written }).catch(this.error);
+      if (written === undefined) {
+        throw new Error(this.homey.__('settings.invalidNumber', { range: this.unitSetting(id).range?.join('–') }));
+      }
+      await this.setSettings({ [id]: written }).catch(this.error);
     }
 
     /** The unit setting written to a coil, so writes from pickers and cards are tied to it too. */

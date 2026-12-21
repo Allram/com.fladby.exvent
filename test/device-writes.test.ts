@@ -366,8 +366,13 @@ test('EDA writes skip values outside the settings range', async () => {
   // A setting the driver does not have is an error, not a write that went nowhere.
   await assert.rejects(device.writeUnitSetting('no_such_setting', 1), /No unit setting no_such_setting/);
   const card = (id: string) => device.flowCards.get(id).listener;
-  await card('set-heating-block-temperature_eda')({ device, temperature: 26 });
-  await card('set-cooling-block-temperature_eda')({ device, temperature: 4 });
+  // A tag can give the cards any number; they fail rather than do nothing.
+  for (const temperature of [40, -5.5, 'warm']) {
+    await assert.rejects(card('set-heating-block-temperature_eda')({ device, temperature }), { message: 'settings.invalidNumber' });
+  }
+  for (const temperature of [-3, 40.5]) {
+    await assert.rejects(card('set-cooling-block-temperature_eda')({ device, temperature }), { message: 'settings.invalidNumber' });
+  }
   for (const minutes of [0, 61, 2.5, NaN]) {
     await assert.rejects(card('set-overpressure-duration_eda')({ device, minutes }), { message: 'invalidDuration' });
   }
@@ -378,10 +383,16 @@ test('EDA writes skip values outside the settings range', async () => {
   await card('set-heating-block-temperature_eda')({ device, temperature: 25 });
   await card('set-cooling-block-temperature_eda')({ device, temperature: 5 });
   await card('set-overpressure-duration_eda')({ device, minutes: 60 });
+  await card('set-heating-block-temperature_eda')({ device, temperature: -5 });
+  await card('set-cooling-block-temperature_eda')({ device, temperature: 40 });
   await settle(device);
-  assert.deepEqual(unit.writes, ['FC16 unit 1 hreg 196=250', 'FC16 unit 1 hreg 164=50', 'FC16 unit 1 hreg 56=60', 'FC16 unit 1 hreg 57=60']);
+  assert.deepEqual(unit.writes, [
+    'FC16 unit 1 hreg 196=250', 'FC16 unit 1 hreg 164=50', 'FC16 unit 1 hreg 56=60', 'FC16 unit 1 hreg 57=60',
+    'FC16 unit 1 hreg 196=65486', 'FC16 unit 1 hreg 164=400',
+  ]);
   assert.deepEqual(device.events, [
     'setSettings {"heating_block_temperature":25}', 'setSettings {"cooling_block_temperature":5}', 'setSettings {"fireplace_duration_minutes":60}',
+    'setSettings {"heating_block_temperature":-5}', 'setSettings {"cooling_block_temperature":40}',
   ]);
 });
 
