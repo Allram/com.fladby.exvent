@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  DriverName, FakeUnit, cleanupDevices, createDevice, defaultSettings, mdUnit, settle, sockets, startDevice, tick,
+  DriverName, FakeUnit, cleanupDevices, createDevice, defaultSettings, delay, mdUnit, settle, sockets, startDevice, tick,
 } from './device-harness';
 
 afterEach(cleanupDevices);
@@ -283,6 +283,33 @@ test('a setting that does not reach the unit is refused', async () => {
   await assert.rejects(device.onSettings({
     newSettings: { ...device.settings, filter_interval_days: 90 }, changedKeys: ['filter_interval_days'],
   }), { message: 'settingsWriteFailed' });
+});
+
+test('a setting saved while the unit is down is refused without leaving writes behind', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  unit.reachable = false;
+  sockets[sockets.length - 1].drop();
+  await settle(device);
+  await device.pollDevice();
+  const unhandled: unknown[] = [];
+  const onUnhandled = (err: unknown) => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    await assert.rejects(device.onSettings({
+      newSettings: { ...device.settings, filter_interval_days: 90, boost_duration_minutes: 30 },
+      changedKeys: ['filter_interval_days', 'boost_duration_minutes'],
+    }), { message: 'settingsWriteFailed' });
+    assert.equal(device.writeQueue.length, 0);
+    await delay(200);
+    assert.deepEqual(unhandled, []);
+    unit.reachable = true;
+    await device.pollDevice();
+    await settle(device);
+    assert.deepEqual(unit.writes, []);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 });
 
 test('a new address is saved even when the settings could not be written to it', async () => {

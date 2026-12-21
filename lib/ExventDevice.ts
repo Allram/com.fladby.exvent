@@ -972,6 +972,10 @@ export abstract class ExventModbusDevice extends Homey.Device {
     async onSettings({ newSettings, changedKeys }: { oldSettings?: Record<string, any>; newSettings: Record<string, any>; changedKeys: string[] }): Promise<string | void> {
       const connectionChanged = ['address', 'port', 'unit_id'].some((key) => changedKeys.includes(key));
       this.validateSettings(newSettings, changedKeys);
+      // Refused before anything is queued, so nothing reaches the unit later.
+      if (!connectionChanged && !this.isConnected && this.failedPolls > 0 && changedKeys.some((id) => id in this.settingTable)) {
+        throw new Error(this.homey.__('settingsWriteFailed'));
+      }
 
       this.settingsSaving = true;
       try {
@@ -989,9 +993,6 @@ export abstract class ExventModbusDevice extends Homey.Device {
 
         const writes = this.unitSettingWrites(newSettings, changedKeys);
         if (writes.length > 0) {
-          if (!connectionChanged && !this.isConnected && this.failedPolls > 0) {
-            throw new Error(this.homey.__('settingsWriteFailed'));
-          }
           try {
             await withTimeout(Promise.all(writes), SETTINGS_WRITE_TIMEOUT_MS, () => new Error(this.homey.__('settingsWriteFailed')));
           } catch {
