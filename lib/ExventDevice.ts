@@ -224,6 +224,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     /** Mode sequences queued or on their way to the unit. */
     private modeWritesPending: number = 0;
     private pendingMode: PendingMode | null = null;
+    /** A quick action just turned off, whose mode the unit may still report for a while. */
+    private quickOff: { mode: string; until: number } | null = null;
     /**
      * Per setting: how many writes are queued or on their way, and the value
      * of the last one the unit should report back, and when it was queued.
@@ -699,6 +701,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const steps = this.modeSteps(value);
       if (steps.length === 0) throw new Error(this.homey.__('modeNotSupported'));
       const sequence: WriteSequence = { aborted: false };
+      this.quickOff = null;
       this.modeWritesPending++;
       try {
         const writes = steps.map((step) => ('coil' in step
@@ -935,12 +938,34 @@ export abstract class ExventModbusDevice extends Homey.Device {
     protected listenQuickAction(capabilityId: string, mode: string) {
       this.listen(capabilityId, (value) => {
         if (value) {
-          this.changeMode(mode).catch((err) => this.error(`${capabilityId}:`, describeError(err)));
+          this.changeMode(mode).catch(async (err) => {
+            this.error(`${capabilityId}:`, describeError(err));
+            await this.setIfChanged(capabilityId, this.getCapabilityValue(this.statusModeCapability) === mode);
+          });
         } else {
-          this.sendCoilRequest(this.modeCoils[mode] as number, false).catch(this.error);
+          this.quickOff = { mode, until: Date.now() + MODE_WRITE_SETTLE_MS };
+          this.sendCoilRequest(this.modeCoils[mode] as number, false).catch((err) => {
+            this.quickOff = null;
+            this.error(err);
+          });
           this.endModeWriteSettleAfterQueue();
         }
       });
+    }
+
+    /**
+     * Whether a reading may be shown on a quick action button. Not while mode
+     * writes are under way, nor while the unit may still report what it did
+     * before the last write: off right after on, or on right after off.
+     */
+    protected mayShowQuickAction(mode: string, on: boolean): boolean {
+      if (this.modeWritesPending > 0) return false;
+      const pending = this.pendingMode;
+      if (!on && pending?.value === mode && Date.now() < pending.until) return false;
+      if (this.quickOff?.mode !== mode) return true;
+      if (on) return Date.now() >= this.quickOff.until;
+      this.quickOff = null;
+      return true;
     }
 
     /**
@@ -1286,7 +1311,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
         this.unitBoosting = (Number(statusMode) & UNIT_BOOST_BITS) !== 0;
         if (mapped !== undefined) {
           await this.applyModeReading(mapped);
-          await this.setIfChanged('boost', this.getCapabilityValue(this.statusModeCapability) === '3');
+          const boost = this.getCapabilityValue(this.statusModeCapability) === '3';
+          if (this.mayShowQuickAction('3', boost)) await this.setIfChanged('boost', boost);
         }
       }
 

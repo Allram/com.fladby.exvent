@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  DriverName, FakeUnit, cleanupDevices, createDevice, defaultSettings, delay, mdUnit, settle, sockets, startDevice, tick,
+  DriverName, FakeUnit, cleanupDevices, createDevice, defaultSettings, delay, edaUnit, mdUnit, settle, sockets, startDevice, tick,
 } from './device-harness';
 
 afterEach(cleanupDevices);
@@ -344,6 +344,83 @@ test('the boost quick action starts and ends boost', async () => {
   assert.equal(device.getCapabilityValue('eWindstatus_mode'), '0');
   assert.equal(device.getCapabilityValue('boost'), false);
 });
+
+/** Presses a quick button as Homey does, and records what the app then shows on it. */
+async function press(device: any, capabilityId: string, value: boolean): Promise<unknown[]> {
+  const shown: unknown[] = [];
+  const set = device.setCapabilityValue.bind(device);
+  device.setCapabilityValue = async (id: string, next: unknown) => {
+    if (id === capabilityId) shown.push(next);
+    await set(id, next);
+  };
+  device.values[capabilityId] = value;
+  await device.listeners[capabilityId](value);
+  return shown;
+}
+
+for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpressure', 3]] as const) {
+  const unitFor = (coils: Record<number, boolean> = {}) => {
+    const unit = driver === 'eda' ? edaUnit({}, coils) : mdUnit({}, coils);
+    unit.deriveState = true;
+    return unit;
+  };
+
+  test(`${driver}: the ${button} button stays on while the writes are under way and the unit lags`, async () => {
+    const unit = unitFor();
+    const device = await startDevice(driver, unit);
+    // The pause after the first write is held, so the poll runs mid-sequence.
+    let release!: () => void;
+    const pause = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    device.delay = () => pause;
+    unit.applyWrites = false;
+    const shown = await press(device, button, true);
+    await device.pollDevice();
+    release();
+    await settle(device);
+    await device.pollDevice();
+    assert.deepEqual(shown, []);
+    unit.coils.set(coil, true);
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(button), true);
+  });
+
+  test(`${driver}: the ${button} button stays off while the unit lags`, async () => {
+    const unit = unitFor({ [coil]: true });
+    const device = await startDevice(driver, unit);
+    unit.applyWrites = false;
+    const shown = await press(device, button, false);
+    await settle(device);
+    await device.pollDevice();
+    assert.deepEqual(shown, []);
+    unit.coils.set(coil, false);
+    await device.pollDevice();
+    // Started again on the panel: that shows at once.
+    unit.coils.set(coil, true);
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(button), true);
+  });
+
+  test(`${driver}: the ${button} button goes back when the command does not get through`, async () => {
+    const unit = unitFor({ [coil]: true });
+    const device = await startDevice(driver, unit);
+    unit.failWrites.set(`coil ${coil}`, ['ModbusException']);
+    await press(device, button, false);
+    await settle(device);
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(button), true);
+
+    const down = unitFor();
+    const offline = await startDevice(driver, down);
+    down.reachable = false;
+    sockets[sockets.length - 1].drop();
+    await settle(offline);
+    await press(offline, button, true);
+    await settle(offline);
+    assert.equal(offline.getCapabilityValue(button), false);
+  });
+}
 
 test('start boost for a number of minutes writes the duration only when it changes', async () => {
   const unit = mdUnit();
