@@ -629,7 +629,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
           // The pause a local step skips is taken after it instead, so the
           // next write to the unit is spaced from the last one.
           const next = this.writeQueue[0];
-          if (next ? !next.local : item.local) await this.delay(WRITE_SPACING_MS);
+          if (next ? !next.local || next.sequence?.aborted : item.local) await this.delay(WRITE_SPACING_MS);
         }
       } finally {
         this.drainingWriteQueue = false;

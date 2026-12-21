@@ -250,6 +250,19 @@ test('the mode shows as soon as the last write is out, and the next write is sti
   assert.deepEqual(unit.writes, [...spaced, 'pause', off, 'pause']);
 });
 
+test('a mode change that fails on its last critical step still spaces the next write', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  device.delay = async () => {
+    unit.writes.push('pause');
+  };
+  unit.failWrites.set('coil 0', ['ModbusException']);
+  const mode = assert.rejects(device.changeMode('4'), { message: 'writeFailed' });
+  await Promise.all([mode, device.setEcoMode('1')]);
+  await settle(device);
+  assert.deepEqual(unit.writes, ['pause', 'FC5 unit 255 coil 40=1']);
+});
+
 // -------------------------------------------------------------------- modes
 
 for (const driver of ['eWind', 'eAir'] as const) {
