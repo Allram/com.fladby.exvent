@@ -89,6 +89,35 @@ test('the device shows a warning after three failed polls and clears it again', 
   assert.equal(device.warning, null);
 });
 
+test('a unit that comes back is read as soon as the connection is up', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  unit.reachable = false;
+  sockets[sockets.length - 1].drop();
+  await settle(device);
+  for (let poll = 0; poll < 3; poll++) await device.pollDevice();
+  // A retry that fails, then one that gets through.
+  await assert.rejects(device.ensureConnected());
+  unit.reachable = true;
+  unit.hreg.set(6, 99);
+  await device.ensureConnected();
+  await settle(device);
+  assert.equal(device.getCapabilityValue('measure_temperature.outsideAir'), 9.9);
+  assert.equal(device.warning, null);
+});
+
+test('a unit that connects but does not answer is not read again for each connection', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  unit.mute = true;
+  await device.pollDevice();
+  assert.equal(device.failedPolls, 1);
+  device.connectSocket();
+  await settle(device);
+  assert.equal(device.isConnected, true);
+  assert.equal(device.failedPolls, 1);
+});
+
 // -------------------------------------------------------------- write queue
 
 test('a write that times out is sent again', async () => {

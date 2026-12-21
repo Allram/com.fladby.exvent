@@ -214,6 +214,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private connectAttempt: { reject: (err: Error) => void; timer: any } | null = null;
     private socketHandlers: Array<[string, (...args: any[]) => void]> = [];
     private connectionRetryDelay: number = CONNECTION_RETRY_MIN;
+    /** A connection attempt has failed since the last connection. */
+    private pollOnConnect: boolean = false;
     private writeQueue: QueuedWrite[] = [];
     private drainingWriteQueue: boolean = false;
     private failedPolls: number = 0;
@@ -322,6 +324,11 @@ export abstract class ExventModbusDevice extends Homey.Device {
         this.connectionRetryDelay = CONNECTION_RETRY_MIN;
         this.clearRetryConnection();
         this.log(`Connected to ${this.modbusOptions.host}:${this.modbusOptions.port}`);
+        // Read the unit now rather than at the next minute. Only after a failed
+        // attempt: a unit that accepts connections but does not answer reads
+        // would otherwise be connected to and read in a loop.
+        if (this.pollOnConnect && !this.pollingInProgress) this.pollDevice().catch(this.error);
+        this.pollOnConnect = false;
       };
       this.socketHandlers = [['end', () => onGone()], ['error', onGone], ['close', () => onGone()], ['connect', onConnect]];
       for (const [event, handler] of this.socketHandlers) socket.on(event, handler);
@@ -363,9 +370,11 @@ export abstract class ExventModbusDevice extends Homey.Device {
           this.connectAttempt = null;
         }
       });
-      // Callers awaiting via ensureConnected() see the rejection; this guard
-      // only prevents an unhandled rejection when nobody is waiting.
-      settled.catch(() => {});
+      // Callers awaiting via ensureConnected() see the rejection; this also
+      // prevents an unhandled rejection when nobody is waiting.
+      settled.catch(() => {
+        this.pollOnConnect = true;
+      });
       this.connectingPromise = settled;
     }
 

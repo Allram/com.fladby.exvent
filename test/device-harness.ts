@@ -40,6 +40,8 @@ export class FakeUnit {
   reachable = true;
   /** When true, connections are accepted by nobody: the attempt never answers. */
   silent = false;
+  /** When true, connections are accepted but no read is answered. */
+  mute = false;
   /** When false, writes are recorded but not applied, as if still on their way. */
   applyWrites = true;
   /** When true, holding register 44 follows the stop and mode coils, as on an EDA unit. */
@@ -187,6 +189,7 @@ class FakeModbusClient {
   }
 
   private checkReadable(kind: string, start: number, length: number) {
+    if (this.unit.mute) throw modbusError('Timeout');
     for (let i = 0; i < length; i++) {
       if (this.unit.unreadable.has(`${kind} ${start + i}`)) throw modbusError('ModbusException');
     }
