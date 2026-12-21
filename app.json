@@ -1952,8 +1952,8 @@
           }
         ],
         "hint": {
-          "en": "Boost ends by itself after the boost duration, and fireplace mode after the fireplace duration in the device settings. Enhanced ventilation stays on until the mode is changed. Off stops the unit.",
-          "no": "Boost slutter av seg selv etter boostvarigheten, og peismodus etter varigheten i enhetsinnstillingene. Forsterket ventilasjon står til modus endres. Av stopper anlegget."
+          "en": "Boost ends by itself after the time set on the unit, and fireplace mode after the fireplace duration in the device settings. Enhanced ventilation stays on until the mode is changed. Off stops the unit.",
+          "no": "Boost slutter av seg selv etter tiden som er satt på anlegget, og peismodus etter varigheten i enhetsinnstillingene. Forsterket ventilasjon står til modus endres. Av stopper anlegget."
         }
       },
       {
