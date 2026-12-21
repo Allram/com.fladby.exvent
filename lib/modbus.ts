@@ -2,8 +2,6 @@ import * as Modbus from 'jsmodbus';
 
 export interface Measurement {
     value: string;
-    scale: string;
-    label: string;
 }
 
 /** [address, length, type, label] */
@@ -51,52 +49,13 @@ export function toBlocks(registers: RegisterMap, kind: ModbusKind, maxGap: numbe
   return blocks;
 }
 
-/** A block of registers read in one request. */
-interface ReadBlock {
-  entries: RegisterEntry[];
-  start: number;
-  length: number;
-  /** Identifies the block among the ones a unit refused. */
-  key: string;
-}
-
-// The register maps never change after a device is set up, so their blocks
-// are worked out once per map, kind and gap.
-const blockCache = new WeakMap<RegisterMap, Map<string, ReadBlock[]>>();
-
-function cachedBlocks(registers: RegisterMap, kind: ModbusKind, maxGap: number): ReadBlock[] {
-  let byKind = blockCache.get(registers);
-  if (!byKind) {
-    byKind = new Map();
-    blockCache.set(registers, byKind);
-  }
-  const key = `${kind}:${maxGap}`;
-  let blocks = byKind.get(key);
-  if (!blocks) {
-    blocks = toBlocks(registers, kind, maxGap).map((entries) => {
-      const start = entries[0].addr;
-      const last = entries[entries.length - 1];
-      const length = last.addr + last.len - start;
-      return {
-        entries, start, length, key: `${kind}:${start}+${length}`,
-      };
-    });
-    byKind.set(key, blocks);
-  }
-  return blocks;
-}
-
 // Blocks a client's unit answered with a Modbus exception. They are read
 // register by register from then on, without asking for the span again on
 // every poll. A new connection gets a new client and starts afresh.
 const refusedBlocks = new WeakMap<object, Set<string>>();
 
 export function decode(response: any, entry: RegisterEntry, blockStart: number, kind: ModbusKind): Measurement {
-  const measurement: Measurement = {
-    value: 'xxx',
-    scale: 'xxx',
-    label: entry.label,
-  };
+  const measurement: Measurement = { value: 'xxx' };
   if (kind === 'coil') {
     const bit = response.body.valuesAsArray[entry.addr - blockStart];
     measurement.value = Number(bit).toString();
@@ -110,13 +69,6 @@ export function decode(response: any, entry: RegisterEntry, blockStart: number, 
       break;
     case 'UINT16':
       measurement.value = buffer.readUInt16BE(offset).toString();
-      break;
-    case 'UINT32':
-    case 'ACC32':
-      measurement.value = buffer.readUInt32BE(offset).toString();
-      break;
-    case 'FLOAT':
-      measurement.value = buffer.readFloatBE(offset).toString();
       break;
     default:
       break;
@@ -160,7 +112,6 @@ export async function readModbus(
   client: InstanceType<typeof Modbus.client.TCP>,
   registers: RegisterMap,
   kind: ModbusKind,
-  maxGap: number = MAX_GAP[kind],
 ): Promise<Record<string, Measurement>> {
   const read = (start: number, length: number) => (kind === 'holding'
     ? client.readHoldingRegisters(start, length)
@@ -174,9 +125,11 @@ export async function readModbus(
     refusedBlocks.set(client, refused);
   }
 
-  for (const {
-    entries: block, start, length, key: blockKey,
-  } of cachedBlocks(registers, kind, maxGap)) {
+  for (const block of toBlocks(registers, kind)) {
+    const start = block[0].addr;
+    const last = block[block.length - 1];
+    const length = last.addr + last.len - start;
+    const blockKey = `${kind}:${start}+${length}`;
     try {
       if (block.length > 1 && refused.has(blockKey)) throw Object.assign(new Error('Refused before'), { refusedBefore: true });
       const { response } = await read(start, length);

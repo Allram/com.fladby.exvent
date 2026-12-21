@@ -140,10 +140,10 @@ test('a span the unit refused is read register by register without asking for it
       return { response: { body: { valuesAsArray: [start + 100], valuesAsBuffer: Buffer.from([0, start + 100]) } } };
     },
   };
-  const first = await readModbus(client, map, 'holding', 10);
+  const first = await readModbus(client, map, 'holding');
   assert.deepEqual(requests, ['0+6', '0+1', '5+1']);
   requests.length = 0;
-  const second = await readModbus(client, map, 'holding', 10);
+  const second = await readModbus(client, map, 'holding');
   assert.deepEqual(requests, ['0+1', '5+1']);
   assert.deepEqual(second, first);
 });
