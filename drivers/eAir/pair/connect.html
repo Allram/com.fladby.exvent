@@ -219,6 +219,12 @@
     if (!button) return;
     button.classList.toggle('is-loading', busy);
     button.setAttribute('aria-busy', busy ? 'true' : 'false');
+    // Read-only rather than disabled, so focus and the keyboard stay; what is
+    // added is then what was tested.
+    ['address', 'port'].forEach(function (id) {
+      var field = byId(id);
+      if (field) field.readOnly = busy;
+    });
     if (busy) {
       button.disabled = true;
       offerAddAnyway(false);

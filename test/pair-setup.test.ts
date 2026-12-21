@@ -314,6 +314,27 @@ for (const driver of DRIVERS) {
     }
   });
 
+  test(`${driver} pairing view locks the fields while it tests or adds, so it adds what was tested`, async () => {
+    const pairing = await showPairingView(driver, { ok: false, code: 'timeout', message: 'pair.test.timeout' });
+    try {
+      const locked = () => ['address', 'port'].map((id) => pairing.document.getElementById(id).readOnly);
+      type(pairing, 'address', '192.168.1.50');
+      pairing.document.getElementById('connect').click();
+      assert.deepEqual(locked(), [true, true]);
+      await until(() => addAnyway(pairing) !== null, 'the Add anyway button');
+      assert.deepEqual(locked(), [false, false]);
+      pairing.window.Homey.addDevice = (data: any, callback: (error: Error) => void) => {
+        setTimeout(() => callback(new Error('no')), 0);
+      };
+      addAnyway(pairing).click();
+      assert.deepEqual(locked(), [true, true]);
+      await until(() => errorBox(pairing) !== '', 'the error message');
+      assert.deepEqual(locked(), [false, false]);
+    } finally {
+      pairing.window.close();
+    }
+  });
+
   test(`${driver} pairing view shows a plain message when Homey cannot add the device`, async () => {
     const pairing = await showPairingView(driver, { ok: true });
     try {
