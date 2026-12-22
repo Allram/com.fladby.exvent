@@ -150,7 +150,7 @@ Register 644 sets how long the heat pump stays off after a defrost cycle.
 | Coil 54 | Heating allowed | Device setting and picker |
 | Holding 6–10, 13 | Temperatures, extract air humidity | Readings |
 | Holding 29, 30 | Heat recovery efficiency | Readings |
-| Holding 44 | Status bit field | Mode, defrosting, overpressure |
+| Holding 44 | Status bit field | Mode, defrosting, overpressure, the unit boosting on its own |
 | Holding 45 | Temperature control step | Status |
 | Holding 50 | Fan level in effect | Reading |
 | Holding 53 | Fan level set on the panel, 20–100% on EC fans | Slider and flow card |

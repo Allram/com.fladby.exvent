@@ -666,6 +666,25 @@ test('the unit boosting on its own is a condition', async () => {
   assert.equal(await card(device, 'unit_boosting_is')({ device }), false);
 });
 
+test('EDA conditions: heating allowed, cooling allowed and the unit boosting on its own', async () => {
+  const ids = ['heating_allowed_is_eda', 'cooling_allowed_is_eda', 'unit_boosting_is_eda'];
+  const unit = edaUnit();
+  const fresh = createDevice('eda', unit, { settings: defaultSettings('eda') });
+  const answers = (device: any) => Promise.all(ids.map((id) => card(device, id)({ device })));
+  assert.deepEqual(await answers(fresh), [false, false, false], 'nothing read yet');
+  const device = await startDevice('eda', unit);
+  assert.deepEqual(await answers(device), [true, true, false]);
+  unit.coils.set(54, false);
+  unit.coils.set(52, false);
+  // CO₂ boost. Boost chosen on the panel (512) is not the unit's own.
+  unit.hreg.set(44, 128);
+  await device.pollDevice();
+  assert.deepEqual(await answers(device), [false, false, true]);
+  unit.hreg.set(44, 512);
+  await device.pollDevice();
+  assert.equal(await card(device, 'unit_boosting_is_eda')({ device }), false);
+});
+
 test('the reset filter button writes the counter', async () => {
   const unit = mdUnit();
   const device = await startDevice('eWind', unit);

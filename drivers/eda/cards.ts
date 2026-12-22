@@ -13,6 +13,8 @@ export const EDA_CARDS: DriverCards = {
     heaterIs: 'heater_mode_is_eda',
     alarmAIs: 'alarm_a_is_eda',
     alarmBIs: 'alarm_b_is_eda',
+    heatingCoilIs: 'heating_allowed_is_eda',
+    unitBoostingIs: 'unit_boosting_is_eda',
     statusModeChanged: 'edastatus_mode_changed',
     heatExchangerChanged: 'heat_exchanger_mode_changed_eda',
     heaterChanged: 'heater_mode_changed_eda',

@@ -24,6 +24,7 @@ class MyEdaDriver extends ExventDriver {
     const onCondition = (cardId: string, capabilityId: string) => registerCondition(this.homey, cardId, (device) => device.getCapabilityValue(capabilityId) === true);
     onCondition('defrosting_is_eda', 'defrosting');
     onCondition('cooling_active_is_eda', 'cooling_active');
+    registerCondition(this.homey, 'cooling_allowed_is_eda', (device) => device.getCapabilityValue('cooling_allowed') === '1');
   }
 
   protected checkPairReading(value: number): PairTestResult {

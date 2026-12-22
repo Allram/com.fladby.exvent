@@ -20,6 +20,7 @@ Units with EDA automation, connected through a Freeway WEB adapter, have their o
 - Season control: allow or block heating and cooling, and the outdoor temperatures that block them
 - Fan level in percent, set with a slider or a Flow card (units with EC fans), next to the level in effect
 - Heat pump readings: cooling active and defrosting
+- Flow conditions for whether heating and cooling are allowed, and whether the unit is boosting on its own
 - Service reminder on or off, and its interval
 
 EDA units have no eco mode, Enhanced ventilation mode, boost quick action, controller output, season or countdown to the next filter change.

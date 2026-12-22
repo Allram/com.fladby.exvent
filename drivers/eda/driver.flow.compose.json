@@ -755,6 +755,46 @@
       "args": []
     },
     {
+      "id": "heating_allowed_is_eda",
+      "title": {
+        "en": "Heating !{{is|is not}} allowed",
+        "no": "Varme !{{er|er ikke}} tillatt"
+      },
+      "titleFormatted": {
+        "en": "Heating !{{is|is not}} allowed",
+        "no": "Varme !{{er|er ikke}} tillatt"
+      },
+      "args": []
+    },
+    {
+      "id": "cooling_allowed_is_eda",
+      "title": {
+        "en": "Cooling !{{is|is not}} allowed",
+        "no": "Kjøling !{{er|er ikke}} tillatt"
+      },
+      "titleFormatted": {
+        "en": "Cooling !{{is|is not}} allowed",
+        "no": "Kjøling !{{er|er ikke}} tillatt"
+      },
+      "args": []
+    },
+    {
+      "id": "unit_boosting_is_eda",
+      "title": {
+        "en": "The unit !{{is|is not}} boosting on its own",
+        "no": "Aggregatet !{{kjører|kjører ikke}} egen boost"
+      },
+      "titleFormatted": {
+        "en": "The unit !{{is|is not}} boosting on its own",
+        "no": "Aggregatet !{{kjører|kjører ikke}} egen boost"
+      },
+      "hint": {
+        "en": "The unit's own boost on CO₂, humidity or temperature. Boost chosen in Homey or on the panel does not count.",
+        "no": "Aggregatets egen boost på CO₂, fukt eller temperatur. Boost valgt i Homey eller på panelet teller ikke."
+      },
+      "args": []
+    },
+    {
       "id": "alarm_a_is_eda",
       "title": {
         "en": "A alarm !{{is|is not}} active",
