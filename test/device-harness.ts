@@ -540,7 +540,37 @@ export async function settle(device: any) {
   throw new Error('writes did not settle');
 }
 
+// The tests run on Node 16 and 18 too, where node:test has no mock timers and,
+// on 16, no mocks at all.
+
+const realNow = Date.now;
+
+/** Sets the clock until the test is over. */
+export function setNow(time: number) {
+  Date.now = () => time;
+}
+
+/**
+ * Holds back homey.setTimeout, so a test need not wait. Returns a function
+ * that runs the held timers due within the given time.
+ */
+export function holdTimers(homey: any) {
+  const held = new Set<{ run:() => void; ms: number }>();
+  homey.setTimeout = (run: () => void, ms: number) => {
+    const timer = { run, ms };
+    held.add(timer);
+    return timer;
+  };
+  homey.clearTimeout = (timer: any) => {
+    if (!held.delete(timer)) clearTimeout(timer);
+  };
+  return (ms: number) => {
+    for (const timer of held) if (timer.ms <= ms && held.delete(timer)) timer.run();
+  };
+}
+
 /** Stops the devices created so far, so no timer keeps the test process alive. */
 export function cleanupDevices() {
+  Date.now = realNow;
   for (const device of devices.splice(0)) device.cleanup();
 }

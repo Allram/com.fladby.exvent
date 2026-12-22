@@ -1,7 +1,8 @@
 import { afterEach, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  DriverName, FakeUnit, cleanupDevices, coilWrites, createDevice, defaultSettings, delay, edaUnit, mdUnit, settle, sockets, startDevice, tick,
+  DriverName, FakeUnit, cleanupDevices, coilWrites, createDevice, defaultSettings, delay, edaUnit, holdTimers, mdUnit, setNow, settle, sockets,
+  startDevice, tick,
 } from './device-harness';
 
 afterEach(cleanupDevices);
@@ -49,13 +50,13 @@ test('a write that waited on a torn-down attempt gets through on the next connec
   assert.deepEqual(unit.writes, ['FC5 unit 255 coil 40=1']);
 });
 
-test('a connection attempt that gets no answer is given up after 10 s', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a connection attempt that gets no answer is given up after 10 s', async () => {
   const unit = mdUnit();
   unit.silent = true;
   const device = createDevice('eWind', unit, { settings: defaultSettings('eWind') });
+  const runTimers = holdTimers(device.homey);
   const attempt = device.ensureConnected();
-  t.mock.timers.tick(10000);
+  runTimers(10000);
   await assert.rejects(attempt, /Connect timeout/);
 });
 
@@ -154,17 +155,17 @@ test('the warning about a failed write stays through good polls until a write su
   assert.equal(device.warning, null);
 });
 
-test('a good poll removes the warning about a failed write after five minutes', async (t) => {
+test('a good poll removes the warning about a failed write after five minutes', async () => {
   const unit = mdUnit();
   const device = await startDevice('eWind', unit);
   const start = Date.now();
   unit.failWrites.set('coil 40', ['ModbusException']);
   await assert.rejects(device.setEcoMode('1'), { message: 'writeFailed' });
   await settle(device);
-  const now = t.mock.method(Date, 'now', () => start + 4 * 60 * 1000);
+  setNow(start + 4 * 60 * 1000);
   await device.pollDevice();
   assert.equal(device.warning, 'writeFailedWarning');
-  now.mock.mockImplementation(() => start + 6 * 60 * 1000);
+  setNow(start + 6 * 60 * 1000);
   await device.pollDevice();
   assert.equal(device.warning, null);
 });
@@ -734,7 +735,7 @@ test('a refused duration or temperature says which range to choose from', async 
 
 // ----------------------------------------------------------------- pairing
 
-test('pairing test: reachable, refused, duplicate and not answering', async (t) => {
+test('pairing test: reachable, refused, duplicate and not answering', async () => {
   const unit = mdUnit();
   const device = await startDevice('eWind', unit);
   const { driver } = device;
@@ -749,9 +750,9 @@ test('pairing test: reachable, refused, duplicate and not answering', async (t) 
   assert.equal((await driver.testConnection({ address: other.address, port: 502 })).code, 'notExvent');
   const silent = mdUnit();
   silent.silent = true;
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const runTimers = holdTimers(device.homey);
   const answer = driver.testConnection({ address: silent.address, port: 502 });
-  t.mock.timers.tick(5000);
+  runTimers(5000);
   assert.equal((await answer).code, 'timeout');
 });
 

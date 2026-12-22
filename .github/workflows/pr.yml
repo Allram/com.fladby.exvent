@@ -42,6 +42,19 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      # For test-old-node. Packed here because validation rebuilds .homeybuild
+      # without the tests.
+      - name: Pack the built tests
+        if: matrix.node == 24
+        run: tar --exclude=./node_modules --exclude=./.git -czf /tmp/built-tests.tar.gz .
+
+      - name: Upload the built tests
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v7
+        with:
+          name: built-tests
+          path: /tmp/built-tests.tar.gz
+
       - name: Lint
         if: matrix.node == 24
         run: npm run lint
@@ -49,3 +62,32 @@ jobs:
       - name: Validate Homey App (publish level)
         if: matrix.node == 24
         run: npx homey app validate --level publish
+
+  # Homey firmware before 12.9 runs apps on Node 16 or 18, and compatibility
+  # reaches back to 7.4, so the tests built on Node 24 run there too. All but
+  # pair-setup, whose jsdom needs a newer Node.
+  test-old-node:
+    name: Built tests (Node ${{ matrix.node }})
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [16, 18]
+    container:
+      image: node:${{ matrix.node }}
+    steps:
+      - name: Download the built tests
+        uses: actions/download-artifact@v8
+        with:
+          name: built-tests
+
+      - name: Unpack
+        run: tar -xzf built-tests.tar.gz
+
+      - name: Install the app's dependencies
+        run: npm ci --omit=dev --no-audit --no-fund
+
+      - name: Run the built tests
+        run: npm run test:built

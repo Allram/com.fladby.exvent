@@ -138,3 +138,16 @@ test('the CI workflows run the same checks', () => {
     for (const check of checks) assert.ok(text.includes(check), `${file} lacks "${check}"`);
   }
 });
+
+test('CI runs the built tests on the Node versions of older Homey firmware', () => {
+  assert.match(readJson('package.json').scripts['test:built'] ?? '', /grep -v pair-setup/);
+  for (const file of ['.forgejo/workflows/validate.yml', '.github/workflows/pr.yml']) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.ok(text.includes('npm run test:built'), `${file} lacks "npm run test:built"`);
+    for (const node of [16, 18]) assert.match(text, new RegExp(`node:${node}\\b|node: \\[16, 18\\]`), `${file} lacks Node ${node}`);
+  }
+  // Node 16 has no mocking in node:test.
+  for (const file of fs.readdirSync(path.join(ROOT, 'test')).filter((name) => name !== 'pair-setup.test.ts')) {
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'test', file), 'utf8'), /\bt\.mock\b/, file);
+  }
+});

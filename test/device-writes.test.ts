@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  cleanupDevices, coilWrites, createDevice, defaultSettings, edaUnit, mdUnit, readJson, settle, startDevice,
+  cleanupDevices, coilWrites, createDevice, defaultSettings, edaUnit, mdUnit, readJson, settle, setNow, startDevice,
 } from './device-harness';
 
 afterEach(cleanupDevices);
@@ -319,7 +319,7 @@ test('EDA mirrors only unit values within the settings range', async () => {
   }
 });
 
-test('EDA mirrored settings wait for their own writes', async (t) => {
+test('EDA mirrored settings wait for their own writes', async () => {
   const unit = edaUnit();
   const device = await startDevice('eda', unit);
   const changed = {
@@ -340,7 +340,7 @@ test('EDA mirrored settings wait for their own writes', async (t) => {
 
   // A write that never arrives: after the settle time the unit's value shows again.
   const now = Date.now();
-  t.mock.method(Date, 'now', () => now + 31 * 1000);
+  setNow(now + 31 * 1000);
   device.events.length = 0;
   await device.pollDevice();
   const unitValues = {

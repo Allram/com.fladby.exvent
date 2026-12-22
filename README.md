@@ -62,7 +62,7 @@ npx homey app run                       # run against your own Homey
 
 Use `npx homey app run --remote` with an EDA unit. Without `--remote` the app runs in Docker on your computer, and the Freeway WEB adapter refuses the connection because it only accepts Homey's IP address.
 
-CI validates every push and publishes tagged releases (`v*`) to the Homey App Store.
+CI validates every push, runs the tests on Node 16 and 18 as well, and publishes tagged releases (`v*`) to the Homey App Store.
 
 [docs/README.md](docs/README.md) describes the EDA register map and what has been verified against a live unit.
 
