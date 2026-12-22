@@ -50,6 +50,33 @@ test('mode dropdowns map to values of the mode capability', () => {
   }
 });
 
+test('the air temperatures and the last reading have the same names on every driver', () => {
+  for (const [driver] of DRIVERS) {
+    const options = app.drivers.find((item: any) => item.id === driver).capabilitiesOptions;
+    assert.equal(options['measure_temperature.exhaustAir'].title.no, 'Avkast', driver);
+    assert.equal(options['measure_temperature.outsideAir'].title.no, 'Uteluft', driver);
+    assert.deepEqual(options.lastPollTime.title, { en: 'Last reading', no: 'Sist avlest' }, driver);
+  }
+  assert.deepEqual(app.capabilities.lastPollTime.title, { en: 'Last reading', no: 'Sist avlest' });
+});
+
+test('heating and heat exchanger choices are named as the value the device shows', () => {
+  for (const [driver, cards] of DRIVERS) {
+    for (const [capability, ids] of [
+      ['heater_mode', [cards.ids.heaterIs, cards.ids.heaterChanged]],
+      ['heat_exchanger_mode', [cards.ids.heatExchangerIs, cards.ids.heatExchangerChanged]],
+    ] as Array<[string, string[]]>) {
+      const titles = app.capabilities[capability].values.map((value: any) => value.title);
+      for (const id of ids) {
+        const arg = flowCard(id).args.find((item: any) => item.type === 'dropdown');
+        const labels = arg.values.filter((option: any) => option.id !== 'any').map((option: any) => option.label);
+        assert.equal(labels.length, titles.length, `${driver}: ${id}`);
+        for (const label of labels) assert.ok(titles.some((title: any) => title.en === label.en && title.no === label.no), `${driver}: ${id} says ${label.no}`);
+      }
+    }
+  }
+});
+
 test('trigger tokens match what the app fires', () => {
   for (const [, cards] of DRIVERS) {
     for (const id of [cards.ids.statusModeChanged, cards.ids.heaterChanged, cards.ids.heatExchangerChanged]) {

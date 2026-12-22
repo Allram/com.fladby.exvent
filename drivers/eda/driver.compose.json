@@ -136,8 +136,8 @@
     },
     "lastPollTime": {
       "title": {
-        "en": "Last poll",
-        "no": "Siste polling"
+        "en": "Last reading",
+        "no": "Sist avlest"
       }
     },
     "cooling_allowed": {

@@ -443,15 +443,15 @@
             {
               "id": "1",
               "label": {
-                "en": "on",
-                "no": "på"
+                "en": "Active",
+                "no": "Aktiv"
               }
             },
             {
               "id": "0",
               "label": {
-                "en": "off",
-                "no": "av"
+                "en": "Inactive",
+                "no": "Inaktiv"
               }
             }
           ]
@@ -497,15 +497,15 @@
             {
               "id": "1",
               "label": {
-                "en": "on",
-                "no": "på"
+                "en": "Active",
+                "no": "Aktiv"
               }
             },
             {
               "id": "0",
               "label": {
-                "en": "off",
-                "no": "av"
+                "en": "Inactive",
+                "no": "Inaktiv"
               }
             }
           ]
@@ -682,15 +682,15 @@
             {
               "id": "1",
               "label": {
-                "en": "on",
-                "no": "på"
+                "en": "Active",
+                "no": "Aktiv"
               }
             },
             {
               "id": "0",
               "label": {
-                "en": "off",
-                "no": "av"
+                "en": "Inactive",
+                "no": "Inaktiv"
               }
             }
           ]
@@ -715,15 +715,15 @@
             {
               "id": "1",
               "label": {
-                "en": "on",
-                "no": "på"
+                "en": "Active",
+                "no": "Aktiv"
               }
             },
             {
               "id": "0",
               "label": {
-                "en": "off",
-                "no": "av"
+                "en": "Inactive",
+                "no": "Inaktiv"
               }
             }
           ]

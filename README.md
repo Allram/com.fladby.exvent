@@ -9,7 +9,7 @@ Homey app to control and monitor Exvent **eWind** and **eAir** ventilation syste
 - Control from the device UI or Flows: set mode, target temperature, eco mode and heating coil; boost as the device's quick action; reset the filter reminder under Maintenance
 - Flow cards: actions (set mode, start boost or fireplace mode for a number of minutes, temperature, eco mode, heating coil, reset filter change reminder), conditions (mode, fan speed level, heating coil, heat exchanger, A and B alarm, the unit boosting on its own) and triggers (mode changed, heating coil changed, heat exchanger changed, A and B alarm, days until filter change below a limit). The changed triggers offer "any" and give the new value as a token
 - Device settings written to the unit and kept in step with its panel: fireplace mode duration, boost duration (eWind) and days between filter changes
-- The mode history in Insights, and a warning on the device when the unit has not answered for three polls
+- The mode history in Insights, and a warning on the device when the unit has not answered three readings in a row
 - eAir: the effective supply and extract fan speeds in percent
 
 ### EDA units
@@ -30,7 +30,7 @@ EDA units have no eco mode, Enhanced ventilation mode, boost quick action, contr
 - **Fireplace** (overpressure) ends by itself after the fireplace duration in the device settings, and **Boost** after the boost duration. Both go back to Home.
 - **Enhanced ventilation** is Home at fan speed level 3. It also shows when the unit boosts on CO₂, humidity or temperature by itself; the condition *The unit is boosting on its own* tells the two apart.
 - **Off** stops the unit. A stop from the panel or by an A alarm shows as Off too.
-- *Mode changed* fires whether the mode was changed from Homey, a flow, the panel or the unit itself. A change on the panel shows at the next poll, within a minute.
+- *Mode changed* fires whether the mode was changed from Homey, a flow, the panel or the unit itself. A change on the panel shows at the next reading, within a minute.
 
 ## Setup
 
@@ -42,9 +42,9 @@ For **EDA** units, open the Freeway WEB adapter's web interface, go to Configura
 
 ## Reliability
 
-- Registers are read in a handful of batched Modbus requests per poll to keep the load on the unit's Modbus module low, with automatic fallback to individual reads
+- Registers are read in a handful of batched Modbus requests per reading to keep the load on the unit's Modbus module low, with automatic fallback to individual reads
 - Writes are serialized through a queue with spacing between commands, so simultaneous Flows and manual changes can't conflict. A write that times out is sent again; an action card fails when its writes do not get through, so a flow can react
-- Automatic reconnection with backoff when the unit drops off the network, with a 10-second limit on each attempt; a confirmation poll a few seconds after every command shows the unit's actual state
+- Automatic reconnection with backoff when the unit drops off the network, with a 10-second limit on each attempt; the unit is read again a few seconds after every command, so Homey shows its actual state
 - The pairing view tests the connection first and explains what is wrong, and lets you add the unit anyway
 
 ## Development

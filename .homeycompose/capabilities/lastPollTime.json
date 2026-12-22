@@ -3,8 +3,8 @@
   "uiComponent": "sensor",
   "icon": "/assets/clock.svg",
   "title": {
-    "en": "Last poll time",
-    "no": "Siste polling"
+    "en": "Last reading",
+    "no": "Sist avlest"
   },
   "desc": {
     "en": "When the values were last read from the unit",

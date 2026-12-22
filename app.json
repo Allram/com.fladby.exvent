@@ -869,15 +869,15 @@
               {
                 "id": "1",
                 "label": {
-                  "en": "on",
-                  "no": "på"
+                  "en": "Active",
+                  "no": "Aktiv"
                 }
               },
               {
                 "id": "0",
                 "label": {
-                  "en": "off",
-                  "no": "av"
+                  "en": "Inactive",
+                  "no": "Inaktiv"
                 }
               }
             ]
@@ -928,15 +928,15 @@
               {
                 "id": "1",
                 "label": {
-                  "en": "on",
-                  "no": "på"
+                  "en": "Active",
+                  "no": "Aktiv"
                 }
               },
               {
                 "id": "0",
                 "label": {
-                  "en": "off",
-                  "no": "av"
+                  "en": "Inactive",
+                  "no": "Inaktiv"
                 }
               }
             ]
@@ -1661,15 +1661,15 @@
               {
                 "id": "1",
                 "label": {
-                  "en": "on",
-                  "no": "på"
+                  "en": "Active",
+                  "no": "Aktiv"
                 }
               },
               {
                 "id": "0",
                 "label": {
-                  "en": "off",
-                  "no": "av"
+                  "en": "Inactive",
+                  "no": "Inaktiv"
                 }
               }
             ]
@@ -1699,15 +1699,15 @@
               {
                 "id": "1",
                 "label": {
-                  "en": "on",
-                  "no": "på"
+                  "en": "Active",
+                  "no": "Aktiv"
                 }
               },
               {
                 "id": "0",
                 "label": {
-                  "en": "off",
-                  "no": "av"
+                  "en": "Inactive",
+                  "no": "Inaktiv"
                 }
               }
             ]
@@ -2664,7 +2664,7 @@
         "measure_temperature.exhaustAir": {
           "title": {
             "en": "Exhaust air",
-            "no": "Utkast"
+            "no": "Avkast"
           }
         },
         "measure_temperature.extractAir": {
@@ -2676,7 +2676,7 @@
         "measure_temperature.outsideAir": {
           "title": {
             "en": "Fresh air",
-            "no": "Inntak"
+            "no": "Uteluft"
           }
         },
         "measure_temperature.supplyAirHRC": {
@@ -2769,8 +2769,8 @@
         },
         "lastPollTime": {
           "title": {
-            "en": "Last poll time",
-            "no": "Siste polling"
+            "en": "Last reading",
+            "no": "Sist avlest"
           }
         },
         "button.reset_filter": {
@@ -2949,7 +2949,7 @@
         "measure_temperature.exhaustAir": {
           "title": {
             "en": "Exhaust air",
-            "no": "Utkast"
+            "no": "Avkast"
           }
         },
         "measure_temperature.extractAir": {
@@ -2961,7 +2961,7 @@
         "measure_temperature.outsideAir": {
           "title": {
             "en": "Fresh air",
-            "no": "Inntak"
+            "no": "Uteluft"
           }
         },
         "measure_temperature.supplyAirHRC": {
@@ -3054,8 +3054,8 @@
         },
         "lastPollTime": {
           "title": {
-            "en": "Last poll time",
-            "no": "Siste polling"
+            "en": "Last reading",
+            "no": "Sist avlest"
           }
         },
         "button.reset_filter": {
@@ -3343,8 +3343,8 @@
         },
         "lastPollTime": {
           "title": {
-            "en": "Last poll",
-            "no": "Siste polling"
+            "en": "Last reading",
+            "no": "Sist avlest"
           }
         },
         "cooling_allowed": {
@@ -4420,8 +4420,8 @@
       "uiComponent": "sensor",
       "icon": "/assets/clock.svg",
       "title": {
-        "en": "Last poll time",
-        "no": "Siste polling"
+        "en": "Last reading",
+        "no": "Sist avlest"
       },
       "desc": {
         "en": "When the values were last read from the unit",

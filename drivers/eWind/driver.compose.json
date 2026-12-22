@@ -35,7 +35,7 @@
     "measure_temperature.exhaustAir": {
       "title": {
         "en": "Exhaust air",
-        "no": "Utkast"
+        "no": "Avkast"
       }
     },
     "measure_temperature.extractAir": {
@@ -47,7 +47,7 @@
     "measure_temperature.outsideAir": {
       "title": {
         "en": "Fresh air",
-        "no": "Inntak"
+        "no": "Uteluft"
       }
     },
     "measure_temperature.supplyAirHRC": {
@@ -140,8 +140,8 @@
     },
     "lastPollTime": {
       "title": {
-        "en": "Last poll time",
-        "no": "Siste polling"
+        "en": "Last reading",
+        "no": "Sist avlest"
       }
     },
     "button.reset_filter": {
