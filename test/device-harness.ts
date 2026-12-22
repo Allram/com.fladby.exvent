@@ -334,7 +334,7 @@ class FakeDevice {
       __: (key: string) => key,
       manifest,
       setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
-      setInterval: (callback: () => void, ms: number) => setInterval(callback, ms),
+      setInterval: (callback: () => void, ms: number) => setInterval(callback, ms).unref(),
       clearTimeout: (timer: any) => clearTimeout(timer),
       clearInterval: (timer: any) => clearInterval(timer),
       i18n: { getLanguage: () => 'en' },
