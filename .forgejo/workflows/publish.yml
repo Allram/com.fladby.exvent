@@ -36,7 +36,7 @@ jobs:
       image: data.forgejo.org/oci/node:22@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
       - name: Checkout
-        uses: https://github.com/actions/checkout@v4
+        uses: https://github.com/actions/checkout@v7
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -56,7 +56,7 @@ jobs:
       # 2026-08-09, when the Authelia bypass behind the August "could not read
       # Username" failures was fixed.
       - name: Checkout
-        uses: https://github.com/actions/checkout@v4
+        uses: https://github.com/actions/checkout@v7
         with:
           # The ancestor check below needs the full history of the tagged commit.
           fetch-depth: 0
@@ -65,7 +65,7 @@ jobs:
       # 2026-09-29) and what the Homey CLI requires (>=24). The unit tests
       # also run on Node 22 in the test-node22 job.
       - name: Setup Node.js
-        uses: https://github.com/actions/setup-node@v4
+        uses: https://github.com/actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
