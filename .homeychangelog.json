@@ -402,5 +402,9 @@
   "5.3.2": {
     "en": "When you change mode several times in a row, Homey keeps showing your last choice, and flows that start on a mode change run once for each change. If boost, fireplace or overpressure is started twice in a row, the minutes from the last start apply. If the unit refuses a mode, Homey shows the mode it is in after a few seconds.",
     "no": "Bytter du modus flere ganger rett etter hverandre, viser Homey hele tiden det siste valget, og flows som starter når modusen endres, kjører én gang per endring. Starter boost, peis eller overtrykk to ganger på rad, gjelder minuttene fra den siste starten. Hvis anlegget avviser en modus, viser Homey etter noen sekunder hvilken modus det er i."
+  },
+  "5.3.3": {
+    "en": "When you change the mode on the panel, Homey shows it at the next reading, also when a flow adjusts the temperature often. If you turn boost or overpressure off right after choosing another mode, Homey no longer goes back to showing the old one.",
+    "no": "Endrer du modus på panelet, viser Homey det ved neste avlesing, også når en flow justerer temperaturen ofte. Slår du av boost eller overtrykk rett etter at du har valgt en annen modus, går ikke Homey lenger tilbake til å vise den gamle."
   }
 }

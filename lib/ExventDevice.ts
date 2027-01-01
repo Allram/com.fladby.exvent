@@ -246,6 +246,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private readonly settingWrites = new Map<string, { pending: number; value?: number | boolean; at?: number }>();
     /** Counts finished setting and mode writes, so a poll that started before one does not put back what it read. */
     private writeSeq: number = 0;
+    /** writeSeq when the last mode write finished. */
+    private modeWriteSeq: number = 0;
     private settingsSaving: boolean = false;
 
     /** unitSettings() and its coils, built on first use. */
@@ -753,13 +755,14 @@ export abstract class ExventModbusDevice extends Homey.Device {
         const stuck = new Set(steps.flatMap((step, i) => ('coil' in step && results[i].status === 'rejected' ? [step.coil] : [])));
         if (stuck.size > 0) this.log(`Mode ${value} is set, but a step turning another mode off failed`);
         const unconfirmed = this.pendingMode && Date.now() < this.pendingMode.until ? this.pendingMode.stale : [];
-        const stale = [...unconfirmed, prior].filter((mode) => !stuck.has(this.modeCoils[String(mode)] as number));
+        const stale = [...new Set([...unconfirmed, prior])].filter((mode) => !stuck.has(this.modeCoils[String(mode)] as number));
         this.pendingMode = { stale, until: Date.now() + MODE_WRITE_SETTLE_MS };
         this.knownMode = value;
         return prior !== value;
       } finally {
         this.modeWritesPending--;
         this.writeSeq++;
+        this.modeWriteSeq = this.writeSeq;
       }
     }
 
@@ -778,13 +781,14 @@ export abstract class ExventModbusDevice extends Homey.Device {
     }
 
     /**
-     * Ends the pending mode of the last mode write once every write queued
-     * so far has gone out, so the poll after that fires the mode trigger
-     * again when the unit changes mode.
+     * After a mode is turned off: once every write queued so far has gone
+     * out, a mode write of that mode is no longer pending, so the poll after
+     * that shows the mode the unit went back to. A later write of another
+     * mode stays pending, as the unit may still report the one before it.
      */
-    protected endModeWriteSettleAfterQueue() {
+    protected endModeWriteSettleAfterQueue(mode: string) {
       this.enqueueWrite(async () => {
-        this.pendingMode = null;
+        if (this.knownMode === mode) this.pendingMode = null;
       }, { label: 'end of mode write', local: true }).catch(this.error);
     }
 
@@ -987,7 +991,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
             this.quickOff = null;
             this.error(err);
           });
-          this.endModeWriteSettleAfterQueue();
+          this.endModeWriteSettleAfterQueue(mode);
         }
       });
     }
@@ -1229,6 +1233,11 @@ export abstract class ExventModbusDevice extends Homey.Device {
       return pollSeq !== undefined && pollSeq !== this.writeSeq;
     }
 
+    /** As writtenSince, for what only a mode write changes: a setting written often must not hold the mode back. */
+    protected modeWrittenSince(pollSeq?: number): boolean {
+      return pollSeq !== undefined && pollSeq < this.modeWriteSeq;
+    }
+
     /**
      * Whether the poll may copy a value read from the unit into a device
      * setting. Not when the value is outside the setting's range, while the
@@ -1284,7 +1293,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * capability listener sees them.
      */
     private async applyModeReading(mapped: string, pollSeq?: number) {
-      if (this.modeWritesPending > 0 || this.writtenSince(pollSeq)) return;
+      if (this.modeWritesPending > 0 || this.modeWrittenSince(pollSeq)) return;
       const pending = this.pendingMode;
       if (pending && Date.now() < pending.until) {
         if (mapped === this.knownMode) {

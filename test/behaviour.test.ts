@@ -737,6 +737,39 @@ test('eda: a poll from before a mode change does not turn the overpressure butto
   assert.deepEqual(shown, []);
 });
 
+for (const [driver, button, mode, coil] of [['eWind', 'boost', '3', 10], ['eda', 'overpressure', '2', 3]] as const) {
+  test(`${driver}: a temperature written during a poll does not hold back the mode it read`, async () => {
+    const unit = derivingUnit(driver);
+    const device = await startDevice(driver, unit);
+    // Started on the panel; the temperature is written while the poll reads.
+    unit.coils.set(coil, true);
+    await pollAcross(device, device.setTargetTemperature(17));
+    assert.equal(device.getCapabilityValue(device.statusModeCapability), mode);
+    assert.equal(device.getCapabilityValue(button), true);
+    assert.deepEqual(modeChanges(device), [mode]);
+  });
+
+  test(`${driver}: turning ${button} off after another mode was written does not bring the old mode back`, async () => {
+    const unit = derivingUnit(driver, { [coil]: true });
+    const device = await startDevice(driver, unit);
+    assert.equal(device.getCapabilityValue(device.statusModeCapability), mode);
+    // The unit acknowledges the writes, but does not report them yet.
+    unit.applyWrites = false;
+    await device.changeMode('1');
+    await device.listeners[button](false);
+    await settle(device);
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(device.statusModeCapability), '1');
+    assert.deepEqual(modeChanges(device), ['1']);
+  });
+}
+
+test('modes written without a poll in between do not pile up', async () => {
+  const device = await startDevice('eWind', derivingUnit('eWind'));
+  for (const value of ['1', '0', '1', '0', '1']) await device.changeMode(value);
+  assert.deepEqual([...device.pendingMode.stale].sort(), ['0', '1']);
+});
+
 test('start fireplace writes the duration when the one in force differs from the setting', async () => {
   const hreg = (unit: FakeUnit) => unit.writes.filter((write) => write.includes('hreg'));
   const unit = mdUnit({ 56: 10, 57: 60 });
