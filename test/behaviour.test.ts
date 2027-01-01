@@ -66,6 +66,16 @@ test('a connection that sends far more than it was asked for is closed', async (
   assert.equal(device.isConnected, true);
 });
 
+test('a new connection counts from zero before its first poll', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  sockets[sockets.length - 1].emit('data', Buffer.alloc(70 * 1024));
+  await device.ensureConnected();
+  const socket = sockets[sockets.length - 1];
+  socket.emit('data', Buffer.alloc(1));
+  assert.equal(socket.destroyed, false);
+});
+
 test('a connection attempt that gets no answer is given up after 10 s', async () => {
   const unit = mdUnit();
   unit.silent = true;
@@ -406,28 +416,35 @@ test('the boost quick action starts and ends boost', async () => {
   assert.equal(device.getCapabilityValue('boost'), false);
 });
 
-/** Presses a quick button as Homey does, and records what the app then shows on it. */
-async function press(device: any, capabilityId: string, value: boolean): Promise<unknown[]> {
+/** Collects the values the app shows in a capability from now on. */
+function recordShown(device: any, capabilityId: string): unknown[] {
   const shown: unknown[] = [];
   const set = device.setCapabilityValue.bind(device);
-  device.setCapabilityValue = async (id: string, next: unknown) => {
-    if (id === capabilityId) shown.push(next);
-    await set(id, next);
+  device.setCapabilityValue = async (id: string, value: unknown) => {
+    if (id === capabilityId) shown.push(value);
+    await set(id, value);
   };
+  return shown;
+}
+
+/** Presses a quick button as Homey does, and records what the app then shows on it. */
+async function press(device: any, capabilityId: string, value: boolean): Promise<unknown[]> {
+  const shown = recordShown(device, capabilityId);
   device.values[capabilityId] = value;
   await device.listeners[capabilityId](value);
   return shown;
 }
 
-for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpressure', 3]] as const) {
-  const unitFor = (coils: Record<number, boolean> = {}) => {
-    const unit = driver === 'eda' ? edaUnit({}, coils) : mdUnit({}, coils);
-    unit.deriveState = true;
-    return unit;
-  };
+/** A unit whose reported mode follows its coils. */
+function derivingUnit(driver: DriverName, coils: Record<number, boolean> = {}): FakeUnit {
+  const unit = driver === 'eda' ? edaUnit({}, coils) : mdUnit({}, coils);
+  unit.deriveState = true;
+  return unit;
+}
 
+for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpressure', 3]] as const) {
   test(`${driver}: the ${button} button stays on while the writes are under way and the unit lags`, async () => {
-    const unit = unitFor();
+    const unit = derivingUnit(driver);
     const device = await startDevice(driver, unit);
     // The pause after the first write is held, so the poll runs mid-sequence.
     let release!: () => void;
@@ -448,7 +465,7 @@ for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpress
   });
 
   test(`${driver}: the ${button} button stays off while the unit lags`, async () => {
-    const unit = unitFor({ [coil]: true });
+    const unit = derivingUnit(driver, { [coil]: true });
     const device = await startDevice(driver, unit);
     unit.applyWrites = false;
     const shown = await press(device, button, false);
@@ -464,7 +481,7 @@ for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpress
   });
 
   test(`${driver}: the ${button} button goes back when the command does not get through`, async () => {
-    const unit = unitFor({ [coil]: true });
+    const unit = derivingUnit(driver, { [coil]: true });
     const device = await startDevice(driver, unit);
     unit.failWrites.set(`coil ${coil}`, ['ModbusException']);
     await press(device, button, false);
@@ -472,7 +489,7 @@ for (const [driver, button, coil] of [['eWind', 'boost', 10], ['eda', 'overpress
     await device.pollDevice();
     assert.equal(device.getCapabilityValue(button), true);
 
-    const down = unitFor();
+    const down = derivingUnit(driver);
     const offline = await startDevice(driver, down);
     down.reachable = false;
     sockets[sockets.length - 1].drop();
@@ -527,6 +544,197 @@ test('a start queued after another mode command counts from the mode that comman
   await Promise.all([device.changeMode('0'), card(device, 'start-fireplace')({ device, minutes: 40 })]);
   assert.equal(device.triggers.filter((id: string) => id.includes('status_mode_changed')).length, 2);
   assert.equal(device.getCapabilityValue(device.statusModeCapability), '2');
+});
+
+test('a boost start is not left with the duration still queued', async () => {
+  const unit = mdUnit({ 66: 120 });
+  const device = await startDevice('eWind', unit);
+  const start = (minutes: number) => card(device, 'start-boost')({ device, minutes });
+  // The last duration is the one in the settings, which the first is about to change.
+  await Promise.all([start(30), start(120)]);
+  assert.equal(unit.hreg.get(66), 120);
+  assert.equal(device.settings.boost_duration_minutes, 120);
+});
+
+test('a fireplace start is not left with the duration still queued, also after a poll in between', async () => {
+  const unit = mdUnit({ 56: 60, 57: 60 });
+  const device = await startDevice('eWind', unit);
+  const start = (minutes: number) => card(device, 'start-fireplace')({ device, minutes });
+  // The poll reads the duration from before the first start.
+  const first = start(30);
+  device.activeFireplaceMinutes = 60;
+  await Promise.all([first, start(60)]);
+  assert.deepEqual([unit.hreg.get(56), unit.hreg.get(57)], [60, 60]);
+});
+
+const modeChanges = (device: any) => device.triggers.filter((id: string) => id.includes('status_mode_changed')).map((id: string) => JSON.parse(id.slice(id.indexOf('{'))).mode);
+
+/** Chooses a mode in the picker as Homey does, and records what the app then shows in it. */
+async function pickMode(device: any, mode: string): Promise<unknown[]> {
+  const picker = device.statusModeCapability;
+  await device.listeners[picker](mode);
+  // Homey shows the choice once the listener is done.
+  device.values[picker] = mode;
+  return recordShown(device, picker);
+}
+
+for (const driver of ['eWind', 'eAir', 'eda'] as const) {
+  const statusMode = `${driver}status_mode`;
+
+  test(`${driver}: a mode that is refused halfway does not hide what the unit does`, async () => {
+    const unit = derivingUnit(driver);
+    const device = await startDevice(driver, unit);
+    unit.failWrites.set('coil 3', ['ModbusException']);
+    const off = device.changeMode('4');
+    await assert.rejects(device.changeMode('2'), { message: 'writeFailed' });
+    await off;
+    // The stop coil went off before fireplace was refused, so the unit is in Home.
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(statusMode), '0');
+    assert.deepEqual(modeChanges(device), ['4', '0']);
+  });
+
+  test(`${driver}: a choice in the picker does not count as the mode before it reaches the unit`, async () => {
+    const unit = derivingUnit(driver);
+    const device = await startDevice(driver, unit);
+    // Home again is no change, also with another choice waiting behind it.
+    const home = device.changeMode('0');
+    await pickMode(device, '1');
+    await home;
+    await settle(device);
+    assert.deepEqual(modeChanges(device), ['1']);
+
+    // The same choice as shown, while a start on its way changes the mode.
+    device.triggers.length = 0;
+    const fireplace = device.changeMode('2');
+    await pickMode(device, '1');
+    await fireplace;
+    await settle(device);
+    assert.deepEqual(modeChanges(device), ['2', '1']);
+
+    // A choice that fails, and the same mode from a card that gets through.
+    device.triggers.length = 0;
+    unit.failWrites.set('coil 3', ['ModbusException']);
+    await pickMode(device, '2');
+    await device.changeMode('2');
+    assert.deepEqual(modeChanges(device), ['2']);
+  });
+
+  test(`${driver}: after two modes in a row, a reading of the one before both is stale too`, async () => {
+    const unit = derivingUnit(driver);
+    const device = await startDevice(driver, unit);
+    unit.applyWrites = false;
+    // A step that fails for a mode the unit was not in changes nothing.
+    unit.failWrites.set('coil 1', ['ModbusException', 'ModbusException']);
+    await Promise.all([device.changeMode('2'), device.changeMode('3')]);
+    for (const coil of [null, 3, 10]) {
+      unit.coils.set(3, coil === 3);
+      unit.coils.set(10, coil === 10);
+      await device.pollDevice();
+      assert.equal(device.getCapabilityValue(statusMode), '3');
+    }
+    assert.deepEqual(modeChanges(device), ['2', '3']);
+    // Confirmed: from here a change is a real one.
+    unit.coils.set(10, false);
+    await device.pollDevice();
+    assert.deepEqual(modeChanges(device), ['2', '3', '0']);
+  });
+
+  test(`${driver}: a refused mode that changed nothing leaves the mode before it in place`, async () => {
+    const unit = derivingUnit(driver);
+    const device = await startDevice(driver, unit);
+    // Boost is on, but the unit still reports Home.
+    unit.applyWrites = false;
+    await device.changeMode('3');
+    unit.failWrites.set('coil 3', ['ModbusException']);
+    await assert.rejects(device.changeMode('2'), { message: 'writeFailed' });
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(statusMode), '3');
+    assert.deepEqual(modeChanges(device), ['3']);
+  });
+
+  test(`${driver}: a mode that could not be turned off is shown again`, async () => {
+    const unit = derivingUnit(driver, { 10: true });
+    const device = await startDevice(driver, unit);
+    assert.equal(device.getCapabilityValue(statusMode), '3');
+    unit.failWrites.set('coil 10', ['ModbusException']);
+    await device.changeMode('0');
+    await device.pollDevice();
+    assert.equal(device.getCapabilityValue(statusMode), '3');
+  });
+}
+
+for (const refused of [false, true]) {
+  test(`a choice in the picker stays shown while ${refused ? 'a start before it is refused' : 'the modes before it are written'}`, async () => {
+    const unit = derivingUnit('eWind');
+    if (refused) unit.failWrites.set('hreg 66', ['ModbusException']);
+    const device = await startDevice('eWind', unit);
+    const boost = card(device, 'start-boost')({ device, minutes: 30 }).catch(() => {});
+    await pickMode(device, '1');
+    const shown = await pickMode(device, '4');
+    await boost;
+    await settle(device);
+    await device.pollDevice();
+    assert.deepEqual(shown, ['4']);
+    assert.deepEqual(modeChanges(device), refused ? ['1', '4'] : ['3', '1', '4']);
+  });
+}
+
+test('when a choice in the picker fails, the picker shows the mode the unit is in', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  const boost = card(device, 'start-boost')({ device, minutes: 30 });
+  // The start turns coil 1 off, the choice turns it on.
+  unit.failWrites.set('coil 1', ['ModbusException', 'ModbusException']);
+  await pickMode(device, '1');
+  await boost;
+  await settle(device);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '3');
+
+  // Nor does a start that fails after it bring the choice back.
+  unit.failWrites.set('coil 0', Array(6).fill('Offline'));
+  await pickMode(device, '1');
+  await assert.rejects(device.changeMode('2'), { message: 'writeFailed' });
+  await settle(device);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '3');
+});
+
+/** Runs a poll that reads the registers now and is done once the writes are. */
+async function pollAcross(device: any, writes: Promise<unknown>) {
+  const { client } = device;
+  const readCoils = client.readCoils.bind(client);
+  client.readCoils = async (start: number, length: number) => {
+    await writes;
+    return readCoils(start, length);
+  };
+  await device.pollDevice();
+}
+
+test('a poll while a mode is written does not show the mode in between', async () => {
+  const unit = derivingUnit('eWind', { 3: true });
+  const device = await startDevice('eWind', unit);
+  device.delay = () => delay(5);
+  const enhanced = device.changeMode('5');
+  // Fireplace is off and the fan speed level not written yet: the unit is in Home.
+  while (unit.coils.get(3)) await tick();
+  await device.pollDevice();
+  assert.equal(unit.hreg.get(50), 2);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '2');
+
+  // A poll that reads Home now and is done after the last write.
+  await pollAcross(device, enhanced);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '5');
+  assert.deepEqual(modeChanges(device), ['5']);
+});
+
+test('eda: a poll from before a mode change does not turn the overpressure button on again', async () => {
+  const unit = derivingUnit('eda', { 3: true });
+  const device = await startDevice('eda', unit);
+  assert.equal(device.getCapabilityValue('overpressure'), true);
+  const shown = recordShown(device, 'overpressure');
+  device.values['overpressure'] = false;
+  await pollAcross(device, device.changeMode('0'));
+  assert.deepEqual(shown, []);
 });
 
 test('start fireplace writes the duration when the one in force differs from the setting', async () => {
@@ -638,7 +846,7 @@ test('a setting is not mirrored back while its write is on the way', async () =>
   const device = await startDevice('eWind', unit);
   const write = device.sendHoldingRequest(538, 90, { setting: 'filter_interval_days' });
   assert.equal(device.mayMirrorSetting('filter_interval_days', 180), false);
-  const seq = device.settingWriteSeq;
+  const seq = device.writeSeq;
   await write;
   assert.equal(device.mayMirrorSetting('filter_interval_days', 90), true);
   assert.equal(device.mayMirrorSetting('filter_interval_days', 180, seq), false, 'a poll that started before the write finished');

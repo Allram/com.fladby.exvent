@@ -398,5 +398,9 @@
   "5.3.1": {
     "en": "If a flow starts fireplace or boost mode and you turn the unit off or back to Home right afterwards, your last choice now applies. Incomplete answers from the unit no longer show heating or cooling as off, or start flows by mistake.",
     "no": "Starter en flow peis eller boost, og du slår av anlegget eller velger Hjemme rett etterpå, er det nå det siste valget som gjelder. Ufullstendige svar fra anlegget viser ikke lenger varme eller kjøling som av, og starter ikke flows ved en feil."
+  },
+  "5.3.2": {
+    "en": "When you change mode several times in a row, Homey keeps showing your last choice, and flows that start on a mode change run once for each change. If boost, fireplace or overpressure is started twice in a row, the minutes from the last start apply. If the unit refuses a mode, Homey shows the mode it is in after a few seconds.",
+    "no": "Bytter du modus flere ganger rett etter hverandre, viser Homey hele tiden det siste valget, og flows som starter når modusen endres, kjører én gang per endring. Starter boost, peis eller overtrykk to ganger på rad, gjelder minuttene fra den siste starten. Hvis anlegget avviser en modus, viser Homey etter noen sekunder hvilken modus det er i."
   }
 }

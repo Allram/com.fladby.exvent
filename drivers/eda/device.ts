@@ -157,7 +157,7 @@ class MyEdaDevice extends ExventModbusDevice {
     if (state !== undefined) {
       await this.updateState('defrosting', edaDefrosting(Number(state)), 'defrosting_started_eda', 'defrosting_stopped_eda');
       const overpressure = edaOverpressure(Number(state));
-      if (this.mayShowQuickAction('2', overpressure)) await this.setIfChanged('overpressure', overpressure);
+      if (!this.writtenSince(pollSeq) && this.mayShowQuickAction('2', overpressure)) await this.setIfChanged('overpressure', overpressure);
     }
   }
 
