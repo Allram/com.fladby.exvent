@@ -394,5 +394,9 @@
   "5.3.0": {
     "en": "EDA has new conditions for whether heating and cooling are allowed, and whether the unit runs its own boost. The app no longer stops when you save a setting while the unit is not responding, and the values update as soon as it responds again. The mode buttons and the EDA choices stay the way you set them, even when the unit lags behind. Fireplace mode started from a flow now uses the number of minutes you choose. Error messages now tell you what you can do.",
     "no": "EDA har fått betingelser for om varme og kjøling er tillatt, og om aggregatet kjører egen boost. Appen stopper ikke lenger når du lagrer en innstilling mens anlegget ikke svarer, og verdiene oppdateres så snart det svarer igjen. Modusknappene og valgene på EDA blir stående slik du satte dem, også når anlegget henger etter. Peismodus fra en flow bruker nå antallet minutter du velger. Utkast og Inntak heter nå Avkast og Uteluft, og feilmeldingene sier hva du kan gjøre."
+  },
+  "5.3.1": {
+    "en": "If a flow starts fireplace or boost mode and you turn the unit off or back to Home right afterwards, your last choice now applies. Incomplete answers from the unit no longer show heating or cooling as off, or start flows by mistake.",
+    "no": "Starter en flow peis eller boost, og du slår av anlegget eller velger Hjemme rett etterpå, er det nå det siste valget som gjelder. Ufullstendige svar fra anlegget viser ikke lenger varme eller kjøling som av, og starter ikke flows ved en feil."
   }
 }

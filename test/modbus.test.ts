@@ -89,6 +89,13 @@ test('decode coil picks the right bit from a block', () => {
   assert.equal(decode(response, off, 30, 'coil').value, '0');
 });
 
+test('decode returns xxx for a coil missing from a short answer', () => {
+  const entry = {
+    key: 'x', addr: 41, len: 1, type: 'UINT16', label: 'x',
+  };
+  assert.equal(decode({ response: {}, body: { valuesAsArray: [1, 0] } }, entry, 30, 'coil').value, 'xxx');
+});
+
 test('decode returns xxx for unknown types', () => {
   const response = { body: { valuesAsBuffer: Buffer.alloc(2) } };
   const entry = {

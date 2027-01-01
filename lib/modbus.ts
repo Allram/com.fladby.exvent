@@ -58,7 +58,8 @@ export function decode(response: any, entry: RegisterEntry, blockStart: number, 
   const measurement: Measurement = { value: 'xxx' };
   if (kind === 'coil') {
     const bit = response.body.valuesAsArray[entry.addr - blockStart];
-    measurement.value = Number(bit).toString();
+    // An answer shorter than asked for has no value for the coil; it is not off.
+    if (bit !== undefined) measurement.value = Number(bit).toString();
     return measurement;
   }
   const buffer = response.body.valuesAsBuffer;

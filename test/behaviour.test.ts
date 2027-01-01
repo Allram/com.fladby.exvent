@@ -50,6 +50,22 @@ test('a write that waited on a torn-down attempt gets through on the next connec
   assert.deepEqual(unit.writes, ['FC5 unit 255 coil 40=1']);
 });
 
+test('a connection that sends far more than it was asked for is closed', async () => {
+  const unit = mdUnit();
+  const device = await startDevice('eWind', unit);
+  const socket = sockets[sockets.length - 1];
+  socket.emit('data', Buffer.alloc(40 * 1024));
+  assert.equal(socket.destroyed, false);
+  // A good poll starts the count again.
+  await device.pollDevice();
+  socket.emit('data', Buffer.alloc(40 * 1024));
+  assert.equal(socket.destroyed, false);
+  socket.emit('data', Buffer.alloc(40 * 1024));
+  assert.equal(socket.destroyed, true);
+  await device.pollDevice();
+  assert.equal(device.isConnected, true);
+});
+
 test('a connection attempt that gets no answer is given up after 10 s', async () => {
   const unit = mdUnit();
   unit.silent = true;
@@ -477,6 +493,40 @@ test('start boost for a number of minutes writes the duration only when it chang
   await card(device, 'start-boost')({ device, minutes: 30 });
   assert.ok(!unit.writes.some((write: string) => write.includes('hreg 66')));
   await assert.rejects(card(device, 'start-fireplace')({ device, minutes: 61 }), { message: 'invalidDuration' });
+});
+
+for (const [mode, name] of [['0', 'home'], ['4', 'off']]) {
+  test(`start fireplace with a new duration does not overtake a later change to ${name}`, async () => {
+    const unit = mdUnit({ 56: 20, 57: 30 });
+    const device = await startDevice('eWind', unit);
+    await Promise.all([
+      card(device, 'start-fireplace')({ device, minutes: 30 }),
+      device.changeMode(mode),
+    ]);
+    assert.equal(unit.coils.get(mode === '4' ? 0 : 3), mode === '4');
+    assert.equal(device.getCapabilityValue(device.statusModeCapability), mode);
+    // The duration still goes out before the mode.
+    assert.deepEqual(unit.writes.slice(0, 4), ['FC6 unit 255 hreg 56=30', 'FC6 unit 255 hreg 57=30', 'FC5 unit 255 coil 0=0', 'FC5 unit 255 coil 3=1']);
+  });
+}
+
+test('a start queued after another mode command counts from the mode that command set', async () => {
+  const unit = mdUnit({ 56: 20, 57: 30 });
+  const device = await startDevice('eWind', unit);
+  // Off gets through and the start does not: the unit is off, and shown so.
+  unit.failWrites.set('hreg 57', ['ModbusException']);
+  const off = device.changeMode('4');
+  await assert.rejects(card(device, 'start-fireplace')({ device, minutes: 30 }), { message: 'writeFailed' });
+  await off;
+  assert.equal(unit.coils.get(3) ?? false, false);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '4');
+
+  // Each change fires the trigger, also when the last one ends where the first began.
+  await device.changeMode('2');
+  device.triggers.length = 0;
+  await Promise.all([device.changeMode('0'), card(device, 'start-fireplace')({ device, minutes: 40 })]);
+  assert.equal(device.triggers.filter((id: string) => id.includes('status_mode_changed')).length, 2);
+  assert.equal(device.getCapabilityValue(device.statusModeCapability), '2');
 });
 
 test('start fireplace writes the duration when the one in force differs from the setting', async () => {

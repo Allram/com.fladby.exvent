@@ -25,6 +25,12 @@ const WRITE_SPACING_MS = 1000;
 const WRITE_RETRIES = 2;
 const MODBUS_TIMEOUT = 5000;
 const MODBUS_UNIT_ID = 255;
+/**
+ * How much may arrive between two good polls. A poll and the writes around it
+ * are answered with a few kB; jsmodbus keeps what it cannot parse in memory,
+ * without a limit of its own.
+ */
+const MAX_BYTES_BETWEEN_POLLS = 64 * 1024;
 const CONFIRM_POLL_DELAY_MS = 3000;
 /** Failed polls in a row before the device shows that the unit does not answer. */
 const NO_CONNECTION_WARNING_AFTER = 3;
@@ -78,6 +84,8 @@ const DIRECT_READINGS: Array<[key: string, capabilityId: string, divisor?: numbe
 
 interface WriteSequence {
   aborted: boolean;
+  /** The mode before the sequence; read when its first step is next in the queue, unless given. */
+  prior?: unknown;
 }
 
 interface WriteOptions {
@@ -220,6 +228,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private writeQueue: QueuedWrite[] = [];
     private drainingWriteQueue: boolean = false;
     private failedPolls: number = 0;
+    /** Received from the unit since the last good poll or the last connection. */
+    private bytesReceived: number = 0;
     private warning: 'noConnectionWarning' | 'writeFailedWarning' | null = null;
     private warningAt: number = 0;
     /** Mode sequences queued or on their way to the unit. */
@@ -323,6 +333,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const onConnect = () => {
         if (!this.isActive || socket !== this.socket) return;
         this.isConnected = true;
+        this.bytesReceived = 0;
         this.connectionRetryDelay = CONNECTION_RETRY_MIN;
         this.clearRetryConnection();
         this.log(`Connected to ${this.modbusOptions.host}:${this.modbusOptions.port}`);
@@ -332,7 +343,11 @@ export abstract class ExventModbusDevice extends Homey.Device {
         if (this.pollOnConnect && !this.pollingInProgress) this.pollDevice().catch(this.error);
         this.pollOnConnect = false;
       };
-      this.socketHandlers = [['end', () => onGone()], ['error', onGone], ['close', () => onGone()], ['connect', onConnect]];
+      const onData = (data: Buffer) => {
+        this.bytesReceived += data.length;
+        if (this.bytesReceived > MAX_BYTES_BETWEEN_POLLS) onGone(new Error('More data than the unit was asked for'));
+      };
+      this.socketHandlers = [['end', () => onGone()], ['error', onGone], ['close', () => onGone()], ['connect', onConnect], ['data', onData]];
       for (const [event, handler] of this.socketHandlers) socket.on(event, handler);
     }
 
@@ -502,6 +517,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
     private async pollSucceeded() {
       if (this.failedPolls > 0) this.log(`Unit answers again after ${this.failedPolls} failed poll(s)`);
       this.failedPolls = 0;
+      this.bytesReceived = 0;
       // A poll that works says nothing about a command that did not arrive.
       if (this.warning === 'noConnectionWarning' || (this.warning && Date.now() - this.warningAt >= WRITE_WARNING_MS)) {
         await this.clearWarning();
@@ -600,6 +616,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
             item.reject(new Error(this.homey.__('writeFailed')));
             continue;
           }
+          // Not when it was queued: the mode commands ahead of it have run by now.
+          if (item.sequence && !('prior' in item.sequence)) item.sequence.prior = this.getCapabilityValue(this.statusModeCapability);
           let client: any = null;
           try {
             await this.ensureConnected();
@@ -695,15 +713,15 @@ export abstract class ExventModbusDevice extends Homey.Device {
     /**
      * Writes the coil sequence of a status mode. Resolves once every write
      * has gone out and the capability shows the mode; rejects when a
-     * critical step failed, after putting the capability back to `prior`.
+     * critical step failed, after putting the capability back to the mode
+     * before the sequence.
      * While the sequence is under way the poll leaves the mode alone, and
      * for a while afterwards a reading of the previous mode counts as stale.
      */
-    async setStatusModeValue(value: string, prior: unknown = this.getCapabilityValue(this.statusModeCapability)): Promise<void> {
+    async setStatusModeValue(value: string, sequence: WriteSequence = { aborted: false }): Promise<void> {
       if (value === '5' && !this.enhancedVentilation) throw new Error(this.homey.__('modeNotSupported'));
       const steps = this.modeSteps(value);
       if (steps.length === 0) throw new Error(this.homey.__('modeNotSupported'));
-      const sequence: WriteSequence = { aborted: false };
       if (this.quickOff?.mode === value) this.quickOff = null;
       this.modeWritesPending++;
       try {
@@ -715,6 +733,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
           await this.recordMode(value);
         }, { label: `mode ${value}`, sequence, local: true }));
         const results = await Promise.allSettled(writes);
+        const { prior } = sequence;
         // The app stopping drops the queue without marking the sequence.
         if (!this.isActive && results.some((result) => result.status === 'rejected')) throw new Error(this.homey.__('writeFailed'));
         if (sequence.aborted) {
@@ -737,9 +756,9 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * do, and fires the mode trigger once the unit has been told, so flows
      * see the change whoever made it.
      */
-    async changeMode(value: string, previous: unknown = this.getCapabilityValue(this.statusModeCapability)) {
-      await this.setStatusModeValue(value, previous);
-      if (previous !== value) await this.fireModeChanged(this.driverCards.ids.statusModeChanged, value, this.statusModeCapability);
+    async changeMode(value: string, sequence: WriteSequence = { aborted: false }) {
+      await this.setStatusModeValue(value, sequence);
+      if (sequence.prior !== value) await this.fireModeChanged(this.driverCards.ids.statusModeChanged, value, this.statusModeCapability);
     }
 
     /**
@@ -758,15 +777,19 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * duration is a setting stored on the unit, so it is written only when
      * it differs from what the unit has, before the mode itself. For the
      * fireplace the unit may have one duration in the setting and another in
-     * force, and both must match.
+     * force, and both must match. The duration and the mode are queued
+     * together, so a command given meanwhile comes after both, and a duration
+     * that fails stops the mode.
      */
     async startModeFor(mode: '2' | '3', minutes: unknown) {
       const setting = mode === '3' ? 'boost_duration_minutes' : 'fireplace_duration_minutes';
       const wanted = this.wholeDuration(setting, minutes);
-      if (this.getSetting(setting) !== wanted || (mode === '2' && this.activeFireplaceMinutes !== wanted)) {
-        await this.setUnitSetting(setting, minutes);
-      }
-      await this.changeMode(mode);
+      const sequence: WriteSequence = { aborted: false };
+      const changed = this.getSetting(setting) !== wanted || (mode === '2' && this.activeFireplaceMinutes !== wanted);
+      await Promise.all([
+        changed ? this.setUnitSetting(setting, wanted, { sequence, critical: true }) : undefined,
+        this.changeMode(mode, sequence),
+      ]);
     }
 
     /** The minutes if they are a whole number in the setting's range; else throws the duration message. */
@@ -867,8 +890,8 @@ export abstract class ExventModbusDevice extends Homey.Device {
       // The picker is not held up by the writes; the mode trigger fires once
       // they have gone out, and a failure puts the picker back.
       this.listen(this.statusModeCapability, (value) => {
-        const previous = this.getCapabilityValue(this.statusModeCapability);
-        this.changeMode(value, previous).catch((err) => this.error(`Mode ${value}:`, describeError(err)));
+        const prior = this.getCapabilityValue(this.statusModeCapability);
+        this.changeMode(value, { aborted: false, prior }).catch((err) => this.error(`Mode ${value}:`, describeError(err)));
       });
 
       this.listen('target_temperature.step', (value) => {
@@ -1142,11 +1165,11 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * written. Resolves with the value the unit will report back once the
      * write has gone out, or undefined when nothing was written.
      */
-    async writeUnitSetting(id: string, value: unknown): Promise<number | boolean | undefined> {
+    async writeUnitSetting(id: string, value: unknown, options: Partial<WriteOptions> = {}): Promise<number | boolean | undefined> {
       const setting = this.unitSetting(id);
       if (setting.coil) {
         const on = Boolean(value);
-        await this.sendCoilRequest(this.address(this.coilRegisters, setting.coil), on, { setting: id, settingValue: on });
+        await this.sendCoilRequest(this.address(this.coilRegisters, setting.coil), on, { ...options, setting: id, settingValue: on });
         return on;
       }
       const number = setting.range ? inRange(value, setting.range) : toNumber(value);
@@ -1155,7 +1178,7 @@ export abstract class ExventModbusDevice extends Homey.Device {
       const raw = Math.round(number * scale);
       const addresses = setting.addresses ?? (setting.registers ?? []).map((key) => this.address(this.registers, key));
       if (addresses.length === 0) throw new Error(`Unit setting ${id} has no coil or registers`);
-      await Promise.all(addresses.map((register) => this.sendHoldingRequest(register, raw, { setting: id, settingValue: raw / scale })));
+      await Promise.all(addresses.map((register) => this.sendHoldingRequest(register, raw, { ...options, setting: id, settingValue: raw / scale })));
       return raw / scale;
     }
 
@@ -1163,10 +1186,10 @@ export abstract class ExventModbusDevice extends Homey.Device {
      * Writes a unit setting and shows the new value in the device settings.
      * Throws on a value that cannot be written, so a flow card fails.
      */
-    async setUnitSetting(id: string, value: unknown) {
+    async setUnitSetting(id: string, value: unknown, options: Partial<WriteOptions> = {}) {
       // Unknown until the next poll, also when only some of the writes get through.
       if (id === 'fireplace_duration_minutes') this.activeFireplaceMinutes = undefined;
-      const written = await this.writeUnitSetting(id, value);
+      const written = await this.writeUnitSetting(id, value, options);
       if (written === undefined) {
         throw new Error(this.homey.__('settings.invalidNumber', { range: this.unitSetting(id).range?.join('–') }));
       }
